@@ -29,7 +29,7 @@ try{
  await page.goto(process.env.STUDY_TRACKER_TEST_URL||"http://127.0.0.1:8096",{waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyDegree);
  await page.evaluate(()=>studyDegree.openSchedule("","2026-11-30"));const baseline=snapshot(await get());
  assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("第 8 周 · KW 49"));
- await picker().locator("summary").click();assert.equal(await group("empty").count(),0,"Empty periods do not clutter the course picker");
+ await picker().locator("summary").first().click();await picker().locator('[data-course-grouping="period"]').click();assert.equal(await group("empty").count(),0,"Empty periods do not clutter the course picker");
  assert.equal(await picker().locator("[data-course-filter-group]").count(),3);assert.equal(await choice("c3").count(),2,"A shared course can appear in two period groups");
  await picker().locator("[data-course-filter-none]").click();assert.deepEqual(await ids(),[]);assert.equal(await pending().count(),0);assert.equal(await page.locator(".schedule-event.study").count(),0);assert.equal(await page.locator(".schedule-actual").count(),0);
  assert.equal(await picker().getAttribute("open"),"","The picker stays open for multi-selection");
@@ -52,9 +52,9 @@ try{
  assert.equal(snapshot(await get()),baseline,"All filter/view operations preserve tasks, notes, assignments, completion and records");
  await page.evaluate(()=>{const s=studyTrackerBridge.getState();s.degreePlan.blocks.push({id:"custom",name:"My interval",start:"2026-11-25",end:"2026-12-15"});studyTrackerBridge.replaceState(s);studyDegree.openSchedule("c0","2026-11-30");});
  assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("第 2 周 · KW 49"));
- await picker().locator("summary").click();await page.locator(".schedule-controls").scrollIntoViewIfNeeded();await mkdir("test-results",{recursive:true});await page.screenshot({path:"test-results/grouped-course-filter-desktop.png"});
+ await picker().locator("summary").first().click();await page.locator(".schedule-controls").scrollIntoViewIfNeeded();await mkdir("test-results",{recursive:true});await page.screenshot({path:"test-results/grouped-course-filter-desktop.png"});
  await picker().press("Escape");await page.locator(".language-switcher select").selectOption("en");assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("Week 2 · KW 49"));
- await page.setViewportSize({width:400,height:850});await picker().locator("summary").click();await page.locator(".schedule-controls").scrollIntoViewIfNeeded();
+ await page.setViewportSize({width:400,height:850});await picker().locator("summary").first().click();await page.locator(".schedule-controls").scrollIntoViewIfNeeded();
  const rect=await picker().locator("[data-course-filter-menu]").evaluate(e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right};});assert.ok(rect.left>=0&&rect.right<=400);
  await picker().locator("[data-course-filter-none]").click();await choice("c0").check();await choice("c1").check();assert.deepEqual(await ids(),["c0","c1"]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));await page.screenshot({path:"test-results/grouped-course-filter-mobile.png"});

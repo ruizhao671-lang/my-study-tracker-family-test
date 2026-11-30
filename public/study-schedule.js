@@ -3,7 +3,7 @@ import {openWeeklyPlanner} from "./study-batch-editor.js";
 import {scheduleDropTime,createScheduleDragFeedback} from "./study-drag-preview.js";
 import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
 import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.30.2";
+const SCHEDULE_VERSION="2026.11.30.3";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -81,7 +81,7 @@ function renderTaskShelf(items){
     </article>`).join("")}</div></section>`).join("")}</section>`).join("")||`<div class="plan-empty">${w("没有待安排任务。已安排的任务在日历里，已完成的可到学习进度查看。","No unscheduled tasks. Find scheduled tasks on the calendar and completed tasks in learning progress.")}</div>`}</div></section>`;
 }
 
-let selectedDate=today(),filter="",selectedCourses=null,coursePickerOpen=false,mode="week",dragging="",dropHours=2,focusTaskId="";
+let selectedDate=today(),filter="",selectedCourses=null,coursePickerOpen=false,coursePickerExtraOpen=false,courseGrouping="stage",mode="week",dragging="",dropHours=2,focusTaskId="";
 export function selectStudySchedule(courseId="",date="",{view="week",taskId=""}={}){filter=courseId;selectedCourses=courseId?[courseId]:null;coursePickerOpen=false;selectedDate=date||today();mode=["month","week","day"].includes(view)?view:"week";focusTaskId=taskId;}
 export function planCalendarItems(state,date){
   courseColorIds=scheduleCourses(state).map(c=>c.id);
@@ -131,7 +131,7 @@ export function renderStudySchedule(state){
       ${e.kind==="task"&&!e.date?`<button class="btn secondary" type="button" data-plan-task-time>${w("安排学习时段","Plan a study session")}</button>`:""}</article>`;
   }
   return `<section class="study-schedule ${mode==="month"?"is-month-view":""}"><header class="schedule-controls"><div>${btn("‹","prev")}${btn(w("今天","Today"),"today")}${btn("›","next")}</div><div class="schedule-week-heading"><strong>${mode==="month"?esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{year:"numeric",month:"long"}).format(new Date(first+"T12:00:00"))):first+" — "+last}</strong><small data-calendar-week>${mode==="month"?w("点击日期查看具体时段","Click a date for time slots"):esc(studyWeekLabel(selectedDate,state.degreePlan,en(),{dates:false}))}</small></div><div class="schedule-view-switch">${[["month",w("月视图","Month")],["week",w("周视图","Week")],["day",w("日视图","Day")]].map(([value,label])=>`<button class="btn secondary" type="button" data-schedule="${value}" aria-pressed="${mode===value}">${label}</button>`).join("")}</div>
-    ${renderScheduleCourseFilter(state,selectedCourses,coursePickerOpen)}
+    ${renderScheduleCourseFilter(state,selectedCourses,coursePickerOpen,courseGrouping,coursePickerExtraOpen)}
     <label>${w("跳到日期","Go to date")}<input class="input" type="date" data-schedule-date value="${selectedDate}"></label>${filter?btn(w("课程任务","Course tasks"),"edit-course"):""}${btn(w("+ 添加日历事项","＋ Add calendar event"),"new-session")}${btn(w("返回学习计时","Back to study timer"),"timer-calendar")}<small class="schedule-version" data-schedule-version title="${w("当前载入的时间表版本","Loaded timetable version")}">v${SCHEDULE_VERSION}</small></header>
     <div class="schedule-summary"><span>${mode==="month"?w("本月计划","Planned this month"):w("本周 / 当日计划","Planned this period")}<b>${number(weekPlans.reduce((n,e)=>n+studySessionHours(e),0))} h</b></span><span>${w("按计划执行","Plan execution")}<b>${weekPlans.filter(e=>e.executed).length} / ${weekPlans.length}</b></span><span>${w("实际学习计时","Actual study time")}<b>${number(sessions.reduce((n,s)=>n+s.durationMs/3600000,0))} h</b></span><span>${mode==="month"?w("本月未完成任务预计","This month’s incomplete task estimates"):w("本周未完成任务预计","This week’s incomplete task estimates")}<b>${number(allTasks.filter(e=>e.bucket==="current").reduce((n,e)=>n+(e.hours??0),0))} h</b></span></div>
     <p class="degree-help">${w("彩色块是计划，虚线块是实际计时。执行勾选、内容任务完成和实际计时分别保存。","Colored blocks are plans; dashed blocks are actual time. Execution, task completion and actual time are saved separately.")}</p>
@@ -153,11 +153,11 @@ export function renderStudySchedule(state){
 export function bindStudySchedule(panel,{bridge,showDialog,render}){
   const root=panel.querySelector(".study-schedule");if(!root)return;
   const state=bridge.getState(),courses=scheduleCourses(state),dragFeedback=createScheduleDragFeedback(root);
-  bindScheduleCourseFilter(root,state,selectedCourses,{toggle:open=>{coursePickerOpen=open;},change:(next,{scroll,focus,query})=>{
-    selectedCourses=next;focusTaskId="";coursePickerOpen=true;render();
+  bindScheduleCourseFilter(root,state,selectedCourses,{grouping:courseGrouping,toggle:open=>{coursePickerOpen=open;},change:(next,{scroll,focus,query,grouping=courseGrouping,extrasOpen=false})=>{
+    selectedCourses=next;focusTaskId="";coursePickerOpen=true;courseGrouping=grouping;coursePickerExtraOpen=extrasOpen;render();
     const picker=panel.querySelector("[data-schedule-filter]"),menu=picker.querySelector("[data-course-filter-menu]");menu.scrollTop=scroll;
     const search=picker.querySelector("[data-course-filter-search]");search.value=query||"";search.dispatchEvent(new Event("input",{bubbles:true}));
-    const attr=focus.kind==="course"?"data-course-choice":focus.kind==="group"?"data-course-group-choice":"data-course-filter-"+focus.kind;
+    const attr=focus.kind==="course"?"data-course-choice":focus.kind==="group"?"data-course-group-choice":focus.kind==="grouping"?"data-course-grouping":"data-course-filter-"+focus.kind;
     [...picker.querySelectorAll("["+attr+"]")].find(el=>!focus.id||el.value===focus.id)?.focus({preventScroll:true});
   }});
   const {first,last}=studySchedulePeriod(selectedDate,mode);

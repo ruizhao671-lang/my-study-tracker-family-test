@@ -40,4 +40,15 @@ assert.ok(studyWeekLabel("2027-02-08",plan).includes("第 2 周 · KW 6 · 2027 
 assert.ok(!studyWeekLabel("2026-11-30",plan).includes("校历第"));
 assert.ok(studyWeekLabel("2026-11-30",plan,true).includes("Week 8 · KW 49"));
 assert.equal(JSON.stringify(state),before,"Grouping, selecting and week labels do not edit user data");
+const personal=structuredClone(state);personal.semesters[0].name="我的第五学期";
+personal.semesters.push({id:"old",name:"我的第四学期",courses:[{id:"old-a",name:"A",categories:[]}]});
+personal.degreePlan.modules[0].courses.push({id:"catalog",name:"Lineare Algebra",courseId:"",tasks:[],exams:[]});
+const personalBefore=JSON.stringify(personal),stageGroups=scheduleCourseGroups(personal,"stage");
+assert.deepEqual(stageGroups.map(g=>[g.id,g.courses.map(c=>c.id)]),[["stage:s",["A","B","progress-loose"]],["stage:old",["progress-old-a"]],["__unassigned",["catalog"]]]);
+assert.deepEqual(stageGroups[0].references.map(b=>b.id),["lecture","break"]);
+assert.equal(stageGroups[2].pool,true);
+personal.degreePlan.modules[0].courses[0].blockId="break";
+assert.deepEqual(scheduleCourseGroups(personal,"stage")[0].courses.map(c=>c.id),["A","B","progress-loose"],"Changing a planning period never changes the user's personal course stage");
+personal.degreePlan.modules[0].courses[0].blockId="lecture";
+assert.equal(JSON.stringify(personal),personalBefore,"Grouping performs no date/name-based merging or migration");
 console.log("PASS grouped course selections and period weeks: task/course block membership, independent courses, union/deselection, no duplicates/writes, official breaks, custom overrides, boundaries, Christmas and ISO year changes");

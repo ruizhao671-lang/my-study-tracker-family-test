@@ -91,6 +91,9 @@
 .schedule-course-filter{position:relative;min-width:0}.schedule-course-filter>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;box-sizing:border-box}
 .schedule-course-filter>summary::-webkit-details-marker{display:none}.schedule-course-filter>summary>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .schedule-course-menu{position:absolute;z-index:30;left:0;top:calc(100% + 7px);box-sizing:border-box;width:min(560px,calc(100vw - 36px));max-height:min(620px,65vh);overflow:auto;border:1px solid #bcd6ce;border-radius:13px;background:#fff;padding:14px;box-shadow:0 10px 35px #244d4430}
+.schedule-course-grouping{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.schedule-course-grouping .btn{font-size:.82rem;padding:8px;white-space:normal}.schedule-course-grouping .btn[aria-pressed=true]{background:#157c70;color:#fff;border-color:#157c70}
+.schedule-course-extra{margin-top:12px;border:1px solid #d9e5e0;border-radius:9px;padding:10px}.schedule-course-extra>summary{cursor:pointer;font-size:.85rem;color:#57736a;font-weight:600}.schedule-course-extra>.degree-help{font-size:.75rem;margin:10px 0}
 .schedule-course-tools{display:flex;gap:8px;margin-bottom:10px}.schedule-controls .schedule-course-menu label{max-width:none}
 .schedule-course-search{margin-bottom:12px;font-size:.85rem}.schedule-course-search .input{width:100%;box-sizing:border-box}
 .schedule-course-group{border:1px solid #d9e5e0;border-radius:9px;margin:9px 0;overflow:hidden}
