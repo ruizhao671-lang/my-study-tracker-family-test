@@ -1,8 +1,9 @@
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
 import {openWeeklyPlanner} from "./study-batch-editor.js";
+import {scheduleDropTime,createScheduleDragFeedback} from "./study-drag-preview.js";
 import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
 import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.30.1";
+const SCHEDULE_VERSION="2026.11.30.2";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -151,7 +152,7 @@ export function renderStudySchedule(state){
 
 export function bindStudySchedule(panel,{bridge,showDialog,render}){
   const root=panel.querySelector(".study-schedule");if(!root)return;
-  const state=bridge.getState(),courses=scheduleCourses(state);
+  const state=bridge.getState(),courses=scheduleCourses(state),dragFeedback=createScheduleDragFeedback(root);
   bindScheduleCourseFilter(root,state,selectedCourses,{toggle:open=>{coursePickerOpen=open;},change:(next,{scroll,focus,query})=>{
     selectedCourses=next;focusTaskId="";coursePickerOpen=true;render();
     const picker=panel.querySelector("[data-schedule-filter]"),menu=picker.querySelector("[data-course-filter-menu]");menu.scrollTop=scroll;
@@ -314,40 +315,70 @@ function editWindow(task){
     if(e.target.matches("[data-schedule-execute]")){const entry=find(e.target.closest("[data-entry]").dataset.entry);patch(entry,{executed:e.target.checked});return;}
     if(e.target.matches("[data-schedule-date]")&&e.target.value){selectedDate=e.target.value;render();}
   });
+  let dropPreview=null;
+  function dropTarget(source,cell,clientY){
+    const category=source.startsWith("category:"),brick=source.startsWith("task-brick:");
+    const entry=category?null:brick?items.find(t=>t.taskId===source.slice(11)):find(source);
+    if(!category&&!entry)return null;
+    const hours=category?dropHours:brick?Math.min(dropHours,entry.remainingHours>0?entry.remainingHours:dropHours):studySessionHours(entry)||dropHours;
+    const title=category?w("分类每周安排","Schedule category weekly"):[entry.course.name,taskPath(entry)||entry.title].filter(Boolean).join(" · ");
+    if(cell.dataset.unschedule)return {category,brick,entry,hours,title,cancel:true,invalid:category||brick,caption:category||brick?w("请拖到日历中的时间位置","Drop onto a calendar time"):w("松手取消这个时段，保留任务","Release to cancel this session and keep the task")};
+    let target={category,brick,entry,hours,title,date:cell.dataset.dropDate,startTime:cell.dataset.monthDate&&!brick&&!category?entry.startTime||"":"",endTime:cell.dataset.monthDate&&!brick&&!category?entry.endTime||"":"",caption:category?w("松手后预览每周安排","Release to preview weekly sessions"):w("松手放在这个时段","Release to schedule here")};
+    if(cell.matches(".schedule-day-grid")){
+      const placement=scheduleDropTime({startHour:Number(cell.dataset.startHour),pointerOffset:clientY-cell.getBoundingClientRect().top,grabOffset:brick||category?0:dragFeedback.grabOffset,hours});
+      target={...target,...placement,placement,endLabel:placement.crossesMidnight?w("次日 ","Next day ")+placement.endLabel:placement.endLabel};
+      if(placement.crossesMidnight){target.invalid=true;target.caption=w("跨过午夜，请调整时长或拆成两段","Crosses midnight; shorten or split the session");}
+      else if(category&&placement.endMinute===1440){target.invalid=true;target.caption=w("每周安排需要在午夜前结束，请提前一点","Weekly sessions must end before midnight; move earlier");}
+    }else target.caption=target.startTime?w("松手改到这一天，保留原时间","Release to move the date and keep the time"):w("松手放到这一天，具体时刻待安排","Release to set the date; time stays unspecified");
+    if(entry&&!movable(entry)){target.invalid=true;target.caption=w("固定课程不能拖动改期，请点时间块编辑","Fixed classes cannot be moved; click to edit");}
+    return target;
+  }
   root.addEventListener("dragstart",e=>{
     if(e.target.closest("[data-resize-entry],input")){e.preventDefault();return;}
-    const category=e.target.closest("[data-weekly-drag]");if(category&&!e.target.closest("[data-task-source]")){dragging="category:"+JSON.stringify([category.dataset.weeklyCourse,category.dataset.weeklyCategory]);e.dataTransfer.setData("text/study-plan",dragging);e.stopPropagation();return;}
+    const category=e.target.closest("[data-weekly-drag]");
+    if(category&&!e.target.closest("[data-task-source]")){
+      dragging="category:"+JSON.stringify([category.dataset.weeklyCourse,category.dataset.weeklyCategory]);e.dataTransfer.setData("text/study-plan",dragging);e.dataTransfer.effectAllowed="copy";dragFeedback.start(e,category);e.stopPropagation();return;
+    }
     const brick=e.target.closest("[data-task-source]"),card=e.target.closest("[data-entry]");
-    if(!card)return;if(!(brick?movable(items.find(t=>t.taskId===brick.dataset.taskSource)):cancellable(find(card.dataset.entry)))){e.preventDefault();return;}
+    if(!card)return;
+    const entry=brick?items.find(t=>t.taskId===brick.dataset.taskSource):find(card.dataset.entry);
+    if(!(brick?movable(entry):cancellable(entry))){e.preventDefault();return;}
     dragging=brick?"task-brick:"+brick.dataset.taskSource:card.dataset.entry;
-    e.dataTransfer.setData("text/study-plan",dragging);e.stopPropagation();
+    e.dataTransfer.setData("text/study-plan",dragging);e.dataTransfer.effectAllowed=brick?"copy":"move";
+    dragFeedback.start(e,card,{hours:studySessionHours(entry)||dropHours,keepGrabOffset:!brick&&Boolean(card.closest(".schedule-day-grid"))});e.stopPropagation();
   });
-  root.addEventListener("dragend",()=>{dragging="";root.querySelectorAll(".schedule-drop-over").forEach(el=>el.classList.remove("schedule-drop-over"));});
-  root.addEventListener("dragover",e=>{if(dragging&&e.target.closest("[data-drop-date],[data-unschedule]")){e.preventDefault();const cell=e.target.closest("[data-drop-date],[data-unschedule]");root.querySelectorAll(".schedule-drop-over").forEach(el=>{if(el!==cell)el.classList.remove("schedule-drop-over");});cell.classList.add("schedule-drop-over");}});
+  root.addEventListener("dragend",()=>{dragging="";dropPreview=null;dragFeedback.finish();});
+  root.addEventListener("dragover",e=>{
+    if(!dragging)return;
+    const cell=e.target.closest("[data-drop-date],[data-unschedule]");
+    if(!cell){dropPreview=null;dragFeedback.clear();return;}
+    const target=dropTarget(dragging,cell,e.clientY);if(!target){dropPreview=null;dragFeedback.clear();return;}
+    dropPreview={source:dragging,cell,target};
+    e.preventDefault();e.dataTransfer.dropEffect=target.brick||target.category?"copy":"move";dragFeedback.show(cell,target);
+  });
+  root.addEventListener("dragleave",e=>{
+    const rect=root.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom){dropPreview=null;dragFeedback.clear();}
+  });
   root.addEventListener("drop",e=>{
     if(!dragging)return;e.preventDefault();e.stopPropagation();
-    const source=dragging;dragging="";root.querySelectorAll(".schedule-drop-over").forEach(el=>el.classList.remove("schedule-drop-over"));
-    if(source.startsWith("category:")){
-      const cell=e.target.closest("[data-drop-date]");if(!cell)return;
-      const ids=JSON.parse(source.slice(9)),preset={weekday:String(new Date(cell.dataset.dropDate+"T12:00:00Z").getUTCDay()||7)};
-      if(cell.matches(".schedule-day-grid")){const minute=Math.max(0,Math.min(23*60,Number(cell.dataset.startHour)*60+Math.round((e.clientY-cell.getBoundingClientRect().top)/56*4)*15));preset.startTime=clock(minute);preset.endTime=clock(Math.min(1439,Math.round(minute+dropHours*60)));}
-      weekly(ids[0],ids[1],cell.dataset.dropDate,preset);return;
+    const source=dragging,cell=e.target.closest("[data-drop-date],[data-unschedule]");
+    const target=cell?(dropPreview?.source===source&&dropPreview.cell===cell?dropPreview.target:dropTarget(source,cell,e.clientY)):null;
+    dragging="";dropPreview=null;dragFeedback.finish();if(!target)return;
+    const {category,brick,entry,date,startTime,endTime,hours}=target;
+    if(target.cancel){if(!category&&!brick&&canExecute(entry))bridge.removeStudyScheduleEntry(entry.course.id,entry.id,entry.date||"");return;}
+    if(category){
+      if(target.invalid){bridge.showToast(target.caption);return;}
+      const ids=JSON.parse(source.slice(9)),preset={weekday:String(new Date(date+"T12:00:00Z").getUTCDay()||7)};
+      if(target.placement){preset.startTime=startTime;preset.endTime=endTime;}
+      weekly(ids[0],ids[1],date,preset);return;
     }
-    const brick=source.startsWith("task-brick:"),entry=brick?items.find(t=>t.taskId===source.slice(11)):find(source);
-    const cell=e.target.closest("[data-drop-date],[data-unschedule]");if(!cell||!entry)return;
-    if(cell.dataset.unschedule){if(!brick&&canExecute(entry))bridge.removeStudyScheduleEntry(entry.course.id,entry.id,entry.date||"");return;}
-    if(!movable(entry)){bridge.showToast(w("固定课程只能取消安排，不能拖动改期。","Fixed classes can be canceled, not moved by dragging."));return;}
-    let startTime=cell.dataset.monthDate&&!brick?entry.startTime||"":"",endTime=cell.dataset.monthDate&&!brick?entry.endTime||"":"",hours=brick?Math.min(dropHours,entry.remainingHours>0?entry.remainingHours:dropHours):studySessionHours(entry)||dropHours;
-    if(cell.matches(".schedule-day-grid")){
-      const minute=Math.max(0,Math.min(23*60+45,Number(cell.dataset.startHour)*60+Math.round((e.clientY-cell.getBoundingClientRect().top)/56*4)*15));
-      startTime=clock(minute);if(minute+hours*60<1440)endTime=clock(Math.round(minute+hours*60));
-      if(minute+hours*60>1440){openSession(brick?null:entry,brick?entry:null,{date:cell.dataset.dropDate,startTime,hours,endTime:""});bridge.showToast(w("请调整时长，或把跨午夜安排拆成两段。","Adjust the duration, or split a midnight-crossing session."));return;}
-    }
-    try{if(brick){bridge.createTaskStudySession(entry.course.id,entry.taskId,{date:cell.dataset.dropDate,startTime,endTime,hours});}
-    else patch(entry,{date:cell.dataset.dropDate,startTime,endTime,hours,viaDrag:true});}catch(error){bridge.showToast(error.message);}
+    if(!movable(entry)){bridge.showToast(target.caption);return;}
+    if(target.crossesMidnight){openSession(brick?null:entry,brick?entry:null,{date,startTime,hours,endTime:""});bridge.showToast(target.caption);return;}
+    try{if(brick)bridge.createTaskStudySession(entry.course.id,entry.taskId,{date,startTime,endTime,hours});
+    else patch(entry,{date,startTime,endTime,hours,viaDrag:true});}catch(error){bridge.showToast(error.message);}
   });
   root.addEventListener("pointerdown",e=>{
-    const handle=e.target.closest("[data-resize-entry]");if(!handle)return;e.preventDefault();e.stopPropagation();dragging="";
+    const handle=e.target.closest("[data-resize-entry]");if(!handle)return;e.preventDefault();e.stopPropagation();dragging="";dragFeedback.finish();
     const card=handle.closest("[data-entry]"),entry=find(card.dataset.entry);if(!entry?.startTime||!movable(entry))return;
     const start=minutes(entry.startTime),original=(studySessionHours(entry)||1)*60,origin=e.clientY;let span=original;
     handle.setPointerCapture(e.pointerId);

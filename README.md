@@ -144,6 +144,8 @@ Run `node study-weekly-sync.test.mjs` and `node study-weekly-sync-browser.test.m
 
 Week labels show the local period week beside ISO KW in month rows, week/day headings and task windows. The week containing each configured period’s start is week 1; numbers advance on Mondays, with study periods and semester breaks counted separately. User-defined date ranges take priority over the built-in TUM fallback; course Week IDs and descriptions remain unchanged. Unknown periods stay unset instead of inventing a week number. Run `node study-schedule-filter.test.mjs` and `node study-schedule-filter-browser.test.mjs` for grouping, combined filters, custom/official/break weeks, ISO year changes, unchanged data and responsive controls.
 
+Dragging a task or session over the week/day grid now shows a time-sized drop preview with the target date, start/end time and duration. Both hover and save use the same 15-minute snapping calculation; moving a session retains its duration and the position where it was grabbed. The native drag image is suppressed so it does not obscure the preview. Hover does not write data; canceling clears the preview, and crossing midnight opens the existing editor instead of silently truncating a session. Check `node study-drag-preview.test.mjs` and `node study-drag-preview-browser.test.mjs`.
+
 ## Current Limitations
 
 - This is still a prototype / test version, not a finished commercial product.

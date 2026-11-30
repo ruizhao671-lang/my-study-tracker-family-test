@@ -248,6 +248,16 @@ body.study-schedule-mode .app{width:min(1480px,calc(100% - 36px))}
 .schedule-resize{position:absolute;bottom:0;left:20%;width:60%;height:8px;min-height:0;padding:0;background:transparent;border:0;border-bottom:3px solid currentColor;border-radius:3px;opacity:.4;cursor:ns-resize;touch-action:none}
 .schedule-resize:hover{opacity:1}.schedule-day-grid .schedule-event{padding-bottom:10px}
 .schedule-drop-over{outline:2px dashed #178876;outline-offset:-3px;background-color:#dcefe780}
+.schedule-native-drag-image{position:fixed;top:0;left:0;width:1px;height:1px;pointer-events:none;opacity:0}
+.schedule-event.is-drag-source,.task-brick.is-drag-source,[data-weekly-drag].is-drag-source{opacity:.25!important}
+.schedule-drop-preview{position:absolute;z-index:25;left:2px;right:2px;box-sizing:border-box;pointer-events:none;border:2px dashed #148a6f;border-radius:7px;background:#d9f5e8ed;color:#075f4c;box-shadow:0 2px 8px #165d4b25;font-size:12px;line-height:1.4;display:flex;flex-direction:column;gap:3px;padding:7px;overflow:visible}
+.schedule-drop-preview-time{font-size:14px;font-weight:750;white-space:nowrap}.schedule-drop-preview-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schedule-drop-preview-hint{font-size:10px}
+.schedule-drop-preview.is-invalid{border-color:#c26330;background:#fff0deed;color:#99401a}
+.schedule-drop-preview.is-short{padding:0;border-radius:3px}.schedule-drop-preview.is-short>strong{position:absolute;bottom:100%;left:-2px;padding:3px 6px;border-radius:5px;background:#117a61;color:#fff;font-size:12px}.schedule-drop-preview.is-short>span,.schedule-drop-preview.is-short>small{display:none}.schedule-drop-preview.is-short.is-invalid>strong{white-space:normal;box-sizing:border-box;width:calc(100% + 4px);background:#a85328}
+.schedule-all-day,.schedule-flexible,.schedule-flexible-grid{position:relative}
+.schedule-drop-preview.is-date{top:4px;min-height:48px;padding:6px;max-height:110px;overflow:hidden}
+.schedule-flexible>.schedule-drop-preview,.schedule-flexible-grid>.schedule-drop-preview{position:sticky;top:4px;grid-column:1/-1}
+@media(max-width:600px){.schedule-drop-preview{font-size:10px;padding:4px}.schedule-drop-preview-time{font-size:12px}}
 .course-color-note{font-size:.75rem;color:#62796d;margin:-7px 0 14px}
 .calendar-plan-name[style],.day-item-card.study[style],.time-block.study-block[style]{border-top:3px solid var(--study-course-color,#688f80)}
 .timer-task-weeks{border-top:1px solid #d6e3dd;margin-top:14px;padding-top:12px;color:#496e60;font-size:.8rem}.timer-task-weeks>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.timer-task-weeks .btn{padding:6px 8px;min-height:34px;font-size:.76rem}
