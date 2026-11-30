@@ -1,6 +1,8 @@
 (() => {
   const LANGUAGE_KEY = "study-tracker-language-v1";
   const english = {
+    "计划完成情况": "Plan review",
+    "每日时长目标（保留）": "Daily time goals (retained)",
     "取消这个时段": "Cancel this session",
     "删除这个任务及其未来安排？实际计时记录会保留。": "Delete this task and its future sessions? Actual time records will be kept.",
     "删除学习任务": "Delete study task",

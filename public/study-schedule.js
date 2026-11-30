@@ -3,7 +3,7 @@ import {openWeeklyPlanner} from "./study-batch-editor.js";
 import {scheduleDropTime,createScheduleDragFeedback} from "./study-drag-preview.js";
 import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
 import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.30.4";
+const SCHEDULE_VERSION="2026.11.30.5";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -82,7 +82,11 @@ function renderTaskShelf(items){
 }
 
 let selectedDate=today(),filter="",selectedCourses=null,coursePickerOpen=false,coursePickerExtraOpen=false,courseGrouping="stage",mode="week",dragging="",dropHours=2,focusTaskId="";
-export function selectStudySchedule(courseId="",date="",{view="week",taskId=""}={}){filter=courseId;selectedCourses=courseId?[courseId]:null;coursePickerOpen=false;selectedDate=date||today();mode=["month","week","day"].includes(view)?view:"week";focusTaskId=taskId;}
+export function selectStudySchedule(courseId="",date="",{view="week",taskId="",stageId=""}={}){
+  filter=courseId;selectedCourses=courseId?[courseId]:null;
+  if(!courseId&&stageId){const state=window.studyTrackerBridge.getState(),ids=new Set(state.semesters.find(s=>s.id===stageId)?.courses.map(c=>c.id)||[]);selectedCourses=scheduleCourses(state).filter(c=>ids.has(c.courseId)).map(c=>c.id);}
+  coursePickerOpen=false;selectedDate=date||today();mode=["month","week","day"].includes(view)?view:"week";focusTaskId=taskId;
+}
 export function planCalendarItems(state,date){
   courseColorIds=scheduleCourses(state).map(c=>c.id);
   return studyScheduleEntries(state,date,date).filter(e=>e.date===date).map(e=>{

@@ -148,6 +148,8 @@ Dragging a task or session over the week/day grid now shows a time-sized drop pr
 
 `node study-personal-stages-browser.test.mjs` checks stage/period switching, unused template courses, same-name courses in separate stages, out-of-period study and exam dates, multi-selection and unchanged task details/notes/records.
 
+The timer calendar now includes a Plan review panel inspired by the separate planned/actual time in Sunsama and daily/weekly task review in Todoist. It reads the existing canonical tasks, planned occurrences and actual records; no copied task list or migration is introduced. Session execution, task completion and actual time remain separate. It supports day/week/month/whole-stage views, stage filters, deduplicated tasks across split sessions, occurrence-specific execution, live active time and direct shared-task timing/completion. Pauses and midnight overlap are counted from actual segments, future records are excluded, and undated tasks stay outside a dated task denominator until planned or worked on. Old daily targets and target history are retained in a disclosure section. Check `node study-review.test.mjs` and `node study-review-browser.test.mjs`.
+
 ## Current Limitations
 
 - This is still a prototype / test version, not a finished commercial product.

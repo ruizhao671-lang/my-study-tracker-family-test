@@ -1,4 +1,5 @@
 import {progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName} from "./study-progress-view.js";
+import {renderStudyReview,updateStudyReviewTimer} from "./study-review.js";
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
 import {repairFixedClassLinks} from "./study-class-links.js";
 import {removeCourseStudyTask} from "./study-plan-core.js";
@@ -1038,6 +1039,7 @@ panel.addEventListener("dragend", () => {
 
 let sharedTaskSnapshot=studyTaskIndex(bridge.getState());
 window.studyDegree = {
+  renderStudyReview,updateStudyReviewTimer,
   findStudyTask,setStudyTaskDone,removeCourseStudyTask,findScheduleCourse,progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName,
   ensureTaskLinks(state){const before=JSON.stringify(state);reconcileLinkedTasks(state);return before!==JSON.stringify(state);},
   repairClassLinks(state){
