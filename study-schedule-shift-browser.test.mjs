@@ -29,9 +29,14 @@ try{
  await page.clock.setFixedTime(new Date("2026-11-30T10:00:00+01:00"));
  await page.addInitScript(s=>{if(!localStorage.getItem("study-tracker-online-guest-v1"))localStorage.setItem("study-tracker-online-guest-v1",JSON.stringify(s));localStorage.setItem("study-tracker-language-v1","zh-CN");},fixture());
  await page.goto(process.env.STUDY_TRACKER_TEST_URL||"http://127.0.0.1:8096",{waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyDegree?.applyScheduleShift);
- await openA();assert.equal(await section().getAttribute("open"),null,"The extra controls are folded by default");const baseline=await get(),before=core(baseline);
+ await openA();assert.equal(await section().getAttribute("open"),null,"The extra controls are folded by default");
+ const topSummary=await section().locator("summary").boundingBox(),heading=await dialog().locator(".degree-dialog-header").boundingBox();assert.ok(topSummary.y>=heading.y&&topSummary.y-heading.y<230,"The batch entry is visible at the top of the popup");
+ await mkdir("test-results",{recursive:true});await page.screenshot({path:"test-results/batch-entry-top.png",clip:{x:heading.x,y:heading.y,width:heading.width,height:topSummary.y+topSummary.height-heading.y+10}});
+ const baseline=await get(),before=core(baseline);
  await settings();assert.equal(await section().locator("[data-shift-row]").count(),3);assert.ok((await section().locator("[data-shift-row]").first().innerText()).includes("#1 · Zulu"));assert.ok((await section().locator("[data-shift-row]").nth(1).innerText()).includes("#2 · Alpha"));
  assert.equal(await dialog().locator('[name="hours"]').inputValue(),"2");assert.equal(await dialog().locator('[name="endTime"]').inputValue(),"14:00");assert.equal(await save().isDisabled(),false);assert.equal(core(await get()),before,"Preview does not write data");
+ assert.equal(await section().locator('.shift-start-fields [name="date"]').isVisible(),true);assert.equal(await section().locator('.shift-start-fields [name="startTime"]').isVisible(),true);assert.equal(await dialog().locator('[name="title"]').isVisible(),false,"Batch mode hides unrelated normal controls without removing their drafts");
+ await dialog().screenshot({path:"test-results/batch-adjustment-expanded.png"});
  await dialog().locator("[data-dialog-close]").click();assert.equal(core(await get()),before,"Cancel discards the adjustment");
  await openA();await settings();await section().locator("summary").click();await page.waitForFunction(()=>!document.querySelector('#degreeDialog [name="endTime"]').disabled);assert.equal(await dialog().locator('[name="endTime"]').inputValue(),"14:00");await save().click();assert.equal(course(await get()).planEvents[0].date,"2026-11-30");assert.equal(course(await get()).planEvents[1].date,"2026-12-02");await page.locator("#undoBtn").click();
  await openA();await dialog().locator("details.plan-row-details > summary").click();await dialog().locator('[name="detail"]').fill("Explicit new event description");await settings();await save().click();
@@ -56,6 +61,16 @@ try{
  await section().locator("[data-shift-position=date]").fill("2026-12-07");await section().locator("[data-shift-position=startTime]").fill("09:00");await section().locator("[data-shift-position=startTime]").blur();await preview().click();assert.equal(await save().isDisabled(),false);
  const bounds=await save().boundingBox();assert.ok(bounds.y>=0&&bounds.y+bounds.height<=844,"The single Save button stays visible");assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  await mkdir("test-results",{recursive:true});await dialog().screenshot({path:"test-results/range-adjustment-mobile.png"});await save().click();state=await get();assert.equal(course(state).planEvents[3].date,"2026-12-07");assert.deepEqual(raw(state),raw(noRulesBefore));assert.deepEqual(state.timer.sessions,noRulesBefore.timer.sessions);
+ // Protected sessions keep the same top-level entry and explain why batch adjustment is unavailable.
+ const protectedBefore=core(await get());
+ for(const [id,date,reason] of [["done","2026-12-08","已完成"],["fixed","2026-12-09","固定时段"],["executed","2026-12-10","已经执行"]]){
+  await page.evaluate(date=>studyDegree.openSchedule("A",date),date);
+  await page.locator('.schedule-event[data-entry="plan-event:'+id+':'+date+'"] .schedule-event-open').click();
+  const unavailable=dialog().locator("[data-shift-unavailable]");assert.equal(await unavailable.isVisible(),true);assert.equal(await section().count(),0);
+  await unavailable.locator("summary").click();assert.ok((await unavailable.locator("[data-shift-unavailable-reason]").innerText()).includes(reason));assert.equal(await save().isDisabled(),false);
+  await dialog().locator("[data-dialog-close]").click();
+ }
+ assert.equal(core(await get()),protectedBefore,"Inspecting unavailable batch actions never writes data");
  await page.evaluate(()=>studyI18n.setLanguage("en"));await openA("2026-12-02");assert.ok((await section().locator("summary").innerText()).includes("same-category"));await dialog().locator("[data-dialog-close]").click();
  await page.reload({waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyDegree?.applyScheduleShift);state=await get();assert.equal(course(state).planEvents[3].date,"2026-12-07");assert.deepEqual(raw(state),raw(noRulesBefore));assert.deepEqual(state.timer.sessions,noRulesBefore.timer.sessions);
  assert.deepEqual(errors,[]);console.log("PASS range-adjustment UI: folded single entry, source ordinal order, preview/cancel isolation, local advance/postpone, conflicts, protected slots, manual missing tail, one-step undo/redo, draft protection, notes/records/estimates, mobile/English/reload");

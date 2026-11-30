@@ -426,3 +426,8 @@ body.timer-mode .app{width:min(1480px,calc(100% - 36px))}
 .shift-preview-row.has-warning{border-color:#dfbc84}.shift-warning{color:#9a5b1f;font-size:.78rem;line-height:1.5}
 .shift-missing-position{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}.shift-missing-position label{min-width:0}.shift-missing-position .input{width:100%;box-sizing:border-box}
 .schedule-shift-preview>.plan-check{display:flex;gap:8px;align-items:flex-start;font-size:.8rem;line-height:1.5}
+
+.is-shift-mode .degree-dialog-body>:not(.schedule-shift-controls):not([role=status]){display:none!important}
+.shift-start-fields{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px;margin:12px 0}
+.shift-start-fields label{min-width:0;display:block}.shift-start-fields .input{width:100%;box-sizing:border-box}
+.is-shift-mode .schedule-shift-controls{margin-top:0}

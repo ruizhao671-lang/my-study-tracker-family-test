@@ -8,16 +8,33 @@ const clock=minutes=>String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(m
 export function attachScheduleShift(form,{bridge,course,entry}){
   if(!entry||!bridge.getDegreeWorkspace().editable)return null;
   let context;
-  try{context=scheduleShiftContext(bridge.getState(),course.id,entry.id);}catch{return null;}
+  try{context=scheduleShiftContext(bridge.getState(),course.id,entry.id);}catch{
+    const unavailable=document.createElement("details");unavailable.className="schedule-shift-controls";unavailable.dataset.shiftUnavailable="";
+    const message=entry.executed?w("这段安排已经执行。请从下一项尚未执行的自由时段开始调整。","This session was executed. Start from the next unexecuted flexible session."):
+      entry.contentDone||entry.kind==="task"&&entry.done?w("这个任务已完成。请点要前移或顺延的第一项未完成任务。","This task is completed. Choose the first unfinished task you want to move."):
+      entry.schedulingMode==="fixed"?w("这是固定时段。批量调整从一个未完成的自由时段开始。","This is a fixed session. Start a batch from an unfinished flexible session."):
+      entry.sourceTask||["deadline","milestone"].includes(entry.type)?w("这是截止日期或重要日期，请从课程的学习时段中使用批量调整。","This is a deadline or milestone. Use a course study session for batch adjustment."):
+      !entry.taskId?w("这个时段还没关联学习任务。先在「关联内容任务」里选择任务并保存，再重新打开。","This session has no linked task. Select a content task, save, then reopen."):
+      w("先填好并保存当前时段的日期、开始时间和时长，再重新打开。","Save this session's date, start time and duration first, then reopen.");
+    unavailable.innerHTML=`<summary>${w("批量调整：提前／顺延","Adjust same-category tasks: earlier / later")}</summary><p class="degree-help" data-shift-unavailable-reason>${esc(message)}</p>`;
+    form.querySelector(".session-editor-intro").after(unavailable);return null;
+  }
   const options=context.group.filter(task=>task.ordinal>=context.task.ordinal&&task.allocations.some(slot=>slot.date&&slot.startTime));
   const section=document.createElement("details");section.className="schedule-shift-controls";section.dataset.scheduleShift="";
-  section.innerHTML=`<summary>${w("同时调整同类任务","Move a range of same-category tasks")}</summary>
+  section.innerHTML=`<summary>${w("批量调整：提前／顺延","Adjust same-category tasks: earlier / later")}</summary>
     <p class="degree-help">${esc(context.task.group)} · ${w("从第 ","From #")}${context.task.ordinal}${w(" 项开始，按学习进度的任务顺序调整已有时段。"," onward, following the progress task order.")}</p>
     <label>${w("调整到哪一项","Last task in the range")}<select class="input" data-shift-end>${options.map((task,index)=>`<option value="${esc(task.taskId)}" ${index===options.length-1?"selected":""}>#${task.ordinal} · ${esc(task.title)}</option>`).join("")}</select></label>
-    <p class="degree-help">${w("用上方的日期、开始时间作为新起点；每段保留原时长。未安排的部分、已完成/执行的安排和固定时间保留。","Use the date and start time above as the new starting point. Keep each session's duration. Unscheduled work, completed/executed plans and fixed sessions stay as they are.")}</p>
+    <p class="degree-help">${w("选择新的起始日期和时间，再预览。每段保留原时长；未安排的部分、已完成/执行及固定时段保留。","Choose the new starting date and time, then preview. Keep session durations; unscheduled work and completed, executed or fixed sessions stay as they are.")}</p>
     <button type="button" class="btn secondary" data-shift-preview>${w("预览批量调整","Preview range adjustment")}</button>
     <div class="schedule-shift-preview" data-shift-preview-box></div>`;
-  form.querySelector(".session-task-progress").before(section);
+  form.querySelector(".session-editor-intro").after(section);
+  const targetFields=document.createElement("div");targetFields.className="shift-start-fields";
+  section.querySelector("[data-shift-end]").closest("label").after(targetFields);
+  const moved=["date","startTime"].map(name=>{
+    const label=form.elements[name].closest("label"),marker=document.createComment("normal-session-field");
+    const caption=label.firstChild,normalCaption=caption.textContent;
+    label.before(marker);return {label,marker,caption,normalCaption,name};
+  });
   const submit=form.querySelector('[type="submit"]'),normalLabel=submit.textContent,body=section.querySelector("[data-shift-preview-box]");
   const controls=[...["taskLink","schedulingMode","executed","done","hours","endTime"].map(name=>form.elements[name]).filter(Boolean),...["task-timer","unschedule","edit-task","delete-linked-task","add-task-session","edit-source"].map(action=>form.querySelector('[data-schedule="'+action+'"]')).filter(Boolean)];
   const disabled=new Map(),draft=new Map(),baseline=new Map(controls.filter(control=>["taskLink","schedulingMode","done","executed"].includes(control.name)).map(control=>[control,{value:control.value,checked:control.checked}]));let preview=null,positions={},opening=false,protectedDraft=false,normalStart="";
@@ -56,10 +73,12 @@ export function attachScheduleShift(form,{bridge,course,entry}){
     if(opening===section.open)return;opening=section.open;
     if(section.open){
       normalStart=form.elements.startTime.value;
+      form.classList.add("is-shift-mode");for(const item of moved){targetFields.appendChild(item.label);item.caption.textContent=item.name==="date"?w("新的起始日期","New starting date"):w("开始时间","Start time");}
       for(const control of controls){disabled.set(control,control.disabled);if(control.name)draft.set(control,{value:control.value,checked:control.checked});}
       protectedDraft=[...baseline].some(([control,original])=>control.type==="checkbox"?control.checked!==original.checked:control.value!==original.value);
       lock();refreshSave();
     }else{
+      form.classList.remove("is-shift-mode");for(const item of moved){item.marker.after(item.label);item.caption.textContent=item.normalCaption;}
       for(const control of controls){control.disabled=disabled.get(control)??false;const saved=draft.get(control);if(saved){control.value=saved.value;if(control.type==="checkbox")control.checked=saved.checked;}}
       const newStart=form.elements.startTime.value,oldEnd=draft.get(form.elements.endTime)?.value;
       if(newStart!==normalStart&&/^\d{2}:\d{2}$/.test(newStart)){
