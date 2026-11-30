@@ -2,6 +2,17 @@
   const LANGUAGE_KEY = "study-tracker-language-v1";
   const english = {
     "计划完成情况": "Plan review",
+    "学习日历": "Study calendar",
+    "+ 补记实际学习": "+ Log actual study",
+    "数据更改历史": "Data change history",
+    "撤销任务与计划更改，保留实际计时；页面返回请用浏览器后退": "Undo task and plan changes; keep actual time. Use browser Back to return to a page",
+    "重做已撤销的任务与计划更改": "Redo an undone task or plan change",
+    "↶ 撤销更改": "↶ Undo change",
+    "↷ 重做更改": "↷ Redo change",
+    "撤销数据更改；页面返回请用浏览器后退": "Undo data changes; use browser Back to return to a page",
+    "重做已撤销的数据更改": "Redo an undone data change",
+    "实际学习记录": "Actual study record",
+    "实际学习时长": "Actual study duration",
     "每日时长目标（保留）": "Daily time goals (retained)",
     "取消这个时段": "Cancel this session",
     "删除这个任务及其未来安排？实际计时记录会保留。": "Delete this task and its future sessions? Actual time records will be kept.",

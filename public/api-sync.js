@@ -299,7 +299,11 @@ function enableReadOnlyMode(ownerName) {
 
     document.querySelectorAll("button, input, textarea, select").forEach(control => {
       if (control.closest(".cloud-shell")) return;
-      const allowed = allowedIds.has(control.id) || allowedActions.has(control.dataset.action);
+      const calendarNavigation = control.closest(".study-schedule") && (
+        ["prev","next","today","day","week","month","expand-calendar","reset-calendar"].includes(control.dataset.schedule) ||
+        control.matches("[data-day],[data-month-week],[data-schedule-date],[data-actual-date],.schedule-event-open,.schedule-month-entry,[data-course-choice],[data-course-group-choice],[data-course-grouping],[data-course-filter-search],[data-course-filter-all],[data-course-filter-none]")
+      );
+      const allowed = allowedIds.has(control.id) || allowedActions.has(control.dataset.action) || calendarNavigation || control.matches("#degreeDialog [data-close],#degreeDialog [data-dialog-close]");
       control.disabled = !allowed;
     });
   };

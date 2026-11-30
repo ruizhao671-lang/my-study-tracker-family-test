@@ -1,3 +1,4 @@
+import {createStudyNavigation} from "./study-navigation.js";
 import {progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName} from "./study-progress-view.js";
 import {renderStudyReview,updateStudyReviewTimer} from "./study-review.js";
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
@@ -8,7 +9,7 @@ import {applyWeeklyRule,refreshWeeklyRules} from "./study-batch-core.js";
 import {captureCoursePlan,recordCoursePlanChange,saveCoursePlanUpdate,coursePlanVersions,coursePlanRestorePreview,restoreCoursePlanVersion,preserveLiveHistory} from "./study-plan-history.js";
 import { openPlanEditor } from "./study-plan-editor.js";
 import { courseStudyTasks, applyCourseStudyPlan, studyPlanFocusDate, patchStudyScheduleEntry, createTaskStudySession, removeStudyScheduleEntry } from "./study-plan-core.js";
-import { renderStudySchedule, bindStudySchedule, selectStudySchedule, planCalendarItems, calendarStatusClass, calendarStatusBadge, renderCalendarLegend, calendarCourseStyle,calendarOverviewItems,renderMonthTaskWeeks } from "./study-schedule.js";
+import { createStudySchedule, studyScheduleLocation, restoreStudyScheduleLocation, renderStudySchedule, bindStudySchedule, selectStudySchedule, planCalendarItems, calendarStatusClass, calendarStatusBadge, renderCalendarLegend, calendarCourseStyle,calendarOverviewItems,renderMonthTaskWeeks } from "./study-schedule.js";
 import { TUM_EI_BACHELOR } from "./degree-templates.js";
 import { renderExamHourglass, openExamHourglass } from "./exam-hourglass.js";
 import {
@@ -21,6 +22,8 @@ import {
 const panel = document.querySelector("#degreePanel");
 const dialog = document.querySelector("#degreeDialog");
 const bridge = window.studyTrackerBridge;
+const timerSchedule=createStudySchedule({surface:"timer"});
+let timerScheduleInitialized=false;
 const get = () => bridge.getDegreeWorkspace();
 const en = () => window.studyI18n?.getLanguage?.() === "en";
 const word = (zh, english) => en() ? english : zh;
@@ -205,6 +208,7 @@ function render() {
   panel.querySelectorAll("details[data-key]").forEach(node => {
     node.open = previousDetails.get(node.dataset.key) ?? node.hasAttribute("data-initial-open");
   });
+  window.studyNavigation?.sync();
 }
 
 function renderSetup() {
@@ -1040,6 +1044,17 @@ panel.addEventListener("dragend", () => {
 let sharedTaskSnapshot=studyTaskIndex(bridge.getState());
 window.studyDegree = {
   renderStudyReview,updateStudyReviewTimer,
+  selectTimerSchedule(date,options={}){timerSchedule.select("",date,options);timerScheduleInitialized=true;},
+  renderTimerSchedule(container,state){
+    if(!container)return;
+    if(!timerScheduleInitialized){timerSchedule.select("",state.timer?.selectedDate||today(),{view:"week"});timerScheduleInitialized=true;}
+    const folds=new Map([...container.querySelectorAll("details[data-key]")].map(el=>[el.dataset.key,el.open]));
+    container.innerHTML=timerSchedule.render(state);
+    timerSchedule.bind(container,{bridge,showDialog,render:()=>bridge.render()});
+    if(!get().editable)container.querySelectorAll("[draggable]").forEach(el=>el.draggable=false);
+    container.querySelectorAll("details[data-key]").forEach(el=>{el.open=folds.get(el.dataset.key)??el.hasAttribute("data-initial-open");});
+    bridge.syncTimerCalendarDate(timerSchedule.getLocation().date);
+  },
   findStudyTask,setStudyTaskDone,removeCourseStudyTask,findScheduleCourse,progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName,
   ensureTaskLinks(state){const before=JSON.stringify(state);reconcileLinkedTasks(state);return before!==JSON.stringify(state);},
   repairClassLinks(state){
@@ -1078,5 +1093,22 @@ window.studyDegree = {
 };
 bridge.repairStudySchedules();
 bridge.render();
+window.studyNavigation=createStudyNavigation({
+  read(){
+    const current=bridge.getActivePanel();
+    return current==="degree"?{panel:current,degreeView:view,calendar:view==="schedule"?studyScheduleLocation():null}:
+      current==="timer"?{panel:current,calendar:timerSchedule.getLocation()}:{panel:"system"};
+  },
+  apply(route){
+    if(dialog.open)dialog.close();
+    document.querySelectorAll(".modal.open").forEach(el=>el.classList.remove("open"));
+    if(route.panel==="degree"){
+      view=["timeline","credits","schedule"].includes(route.degreeView)?route.degreeView:"timeline";
+      if(route.calendar)restoreStudyScheduleLocation(route.calendar);
+    }
+    if(route.panel==="timer"&&route.calendar){timerSchedule.restoreLocation(route.calendar);timerScheduleInitialized=true;}
+    bridge.setNavigationPanel(route.panel);
+  }
+});
 window.addEventListener("hashchange", receiveStudyPlanLink);
 receiveStudyPlanLink();

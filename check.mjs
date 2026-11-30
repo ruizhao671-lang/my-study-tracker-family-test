@@ -1,3 +1,4 @@
+import {layoutCalendarBlocks} from "./public/study-calendar-layout.js";
 import { readFile } from "node:fs/promises";
 
 const load = name => readFile(new URL(name, import.meta.url), "utf8");
@@ -10,6 +11,8 @@ const standalone = await load("../index.html").catch(error => {
 const files = {
   stable: standalone,
   online: await load("./public/index.html"),
+  schedule: await load("./public/study-schedule.js"),
+  scheduleCss: await load("./public/study-plan.css"),
   bootstrap: await load("./public/cloud-bootstrap.js"),
   cloud: await load("./public/api-sync.js"),
   i18n: await load("./public/i18n.js"),
@@ -74,14 +77,8 @@ function absoluteExtensionAt(untilMinute) {
   return { untilAt: baseTime + untilMinute * 60000 };
 }
 
-const overlapFunctionSource = extractNamedFunction(files.online, "calculateTimelineOverlapDepths");
-const calculateOverlapDepths = overlapFunctionSource
-  ? new Function(`${overlapFunctionSource}; return calculateTimelineOverlapDepths;`)()
-  : null;
 function overlapDepthList(items) {
-  if (!calculateOverlapDepths) return [];
-  const depths = calculateOverlapDepths(items);
-  return items.map(item => depths.get(item.id));
+  return layoutCalendarBlocks(items.map(item=>({...item,start:item.top,end:item.bottom}))).map(item=>item.lane);
 }
 
 const touchGestureFunctionSource = extractNamedFunction(files.online, "isTouchScrollGesture");
@@ -194,30 +191,30 @@ const checks = [
   ["倒计时到零会自动保存为学习时间记录", files.online.includes("function getCountdownRemainingMs") && files.online.includes("finishTimer({ countdownComplete: true })") && files.online.includes("倒计时结束，学习时间已保存") && files.online.includes('mode === "countdown" ? Math.max(1, Number(state.timer.countdownMinutes || 120)) * 60000 : 0')],
   ["学习倒计时新增文案具有英文翻译", files.i18n.includes('"正计时": "Count-up"') && files.i18n.includes('"倒计时": "Countdown"') && files.i18n.includes('"倒计时长度（分钟）": "Countdown length (minutes)"') && files.i18n.includes('"倒计时结束，学习时间已保存": "Countdown finished. Study time saved"')],
   ["学习计时绿色按钮表示下一步可操作动作而不是当前 Running 状态", files.online.includes("function updateTimerDisplay()") && files.online.includes("setTimerPrimaryAction(running ? els.timerPauseBtn : els.timerStartBtn)") && files.online.includes("els.timerStartBtn.disabled = running")],
-  ["学习计时提供月历和当天课表式时间轴", files.online.includes('id="timerCalendarGrid"') && files.online.includes('id="timerDayTimeline"') && files.online.includes("function renderTimerCalendar()") && files.online.includes("function renderTimerDay()")],
+  ["学习计时共用日周月日历，不再重复渲染月历与日课表", files.online.includes('id="timerSchedule"') && files.online.includes("renderTimerSchedule") && !files.online.includes('id="timerCalendarGrid"') && !files.online.includes('id="timerDayTimeline"') && files.schedule.includes("createStudySchedule")],
   ["学习时段可以手动添加并复用跨天与秒级累计逻辑", files.online.includes('id="addManualSessionBtn"') && files.online.includes("function openManualSessionModal") && files.online.includes('source: "manual"') && files.online.includes("buildTimerSessions({")],
   ["手动学习时段支持完整编辑删除与可选任务关联", files.online.includes('"编辑手动学习时段"') && files.online.includes("session.source === \"manual\"") && files.online.includes("manualTaskId") && files.online.includes("manualMarkTaskDone")],
-  ["日历考试显示简短名称并在时间轴展示完整信息", files.online.includes('id="addExamBtn"') && files.online.includes("calendar-exam-name") && files.online.includes('"考试地点"') && files.online.includes('"考试要求"') && files.online.includes("exam-block")],
-  ["普通事项在月历中显示可悬浮和选中的圆点", files.online.includes('id="addReminderBtn"') && files.online.includes("reminder-dot") && files.online.includes("data-tooltip") && files.online.includes("selectedCalendarItemId")],
+  ["考试显示课程分类，悬浮完整信息并能打开原编辑器", files.online.includes('id="addExamBtn"') && files.online.includes("editCalendarEntry") && files.schedule.includes("calendarTooltip(e)") && files.schedule.includes("calendarNameMarkup(e)")],
+  ["普通事项在统一日历中完整显示并可编辑", files.online.includes('id="addReminderBtn"') && files.online.includes("entry.sourceCalendarId") && files.schedule.includes("bridge.editCalendarEntry(entry)")],
   ["考试与事项可关联学习阶段和课程并可编辑删除", files.online.includes("openCalendarItemModal") && files.online.includes("calendarSemesterId") && files.online.includes("calendarCourseId") && files.online.includes("deleteCalendarItem")],
   ["考试与事项进入云端状态和备份兼容结构", files.online.includes("calendarItems: normalizeCalendarItems") && files.core.includes("calendarItems: (sourceState?.timer?.calendarItems") && files.backend.includes('"calendarItems": [')],
   ["家人分享包含考试事项但不暴露学习计时记录", files.core.includes("sessions: []") && files.core.includes("active: null") && files.core.includes("calendarItems: (sourceState?.timer?.calendarItems") && files.backend.includes('"sessions": []') && files.cloud.includes('"timerPanelBtn"')],
   ["新增计时与日历功能具有同步英文文案", files.i18n.includes('"备注/附件": "Notes/attachments"') && files.i18n.includes('"手动添加学习时段": "Add study period manually"') && files.i18n.includes('"考试要求": "Exam requirements"') && files.i18n.includes('"事项内容": "Item details"')],
   ["普通事项没有通知能力时英文不误称 Reminder", files.i18n.includes('"+ 添加事项": "+ Add calendar item"') && files.i18n.includes('"编辑事项": "Edit calendar item"') && !files.i18n.includes('"事项内容": "Reminder details"')],
   ["学习计时可以可选关联到具体任务并同步完成状态", files.online.includes('id="timerCategory"') && files.online.includes('id="timerTask"') && files.online.includes('id="timerCompleteTask"') && files.online.includes("setStudyTaskDone(state,selection.task.id,true)")],
-  ["学习计时当天课表可收起并通过点击日期展开", files.online.includes('id="timerCloseDayBtn"') && files.online.includes("function closeTimerDay()") && files.online.includes("state.timer.dayOpen = true") && files.online.includes("timer-day\").hidden")],
+  ["统一日历点击日期切换日视图，并能放大还原", files.schedule.includes('mode="day";render()') && files.schedule.includes('action==="expand-calendar"') && files.schedule.includes('action==="reset-calendar"') && files.scheduleCss.includes("resize:both")],
   ["学习计时跨过 24 点的时间轴显示为次日而不是 25 点", files.online.includes("function formatTimelineHour") && files.online.includes("totalMinutes) / 1440") && files.online.includes("minuteOfDay") && files.online.includes('t("次日")') && files.i18n.includes('"次日": "Next day"')],
   ["学习计时不满一分钟正常保存并按秒显示明细", files.online.includes("function formatDurationWithSeconds") && files.online.includes("Math.max(1, sumSegments") && !files.online.includes("本次计时太短，已取消")],
-  ["学习计时不满一分钟记录仍能显示编辑和删除操作", files.online.includes("min-height: 86px;") && files.online.includes("overflow: visible;") && files.online.includes("timelineBottomBuffer") && files.online.includes("Math.max(94,") && files.online.includes('data-action="edit-time-session"') && files.online.includes('data-action="delete-time-session"')],
-  ["重叠时间块使用阶梯宽度，点击置顶且点外恢复", files.online.includes("function calculateTimelineOverlapDepths") && files.online.includes("function layoutOverlappingTimelineBlocks") && files.online.includes("--overlap-offset") && files.online.includes("function bringTimelineBlockToFront(block)") && files.online.includes("function restoreTimelineBlockLayout()") && files.online.includes('#timerDayTimeline .time-block') && !files.online.includes("foregroundTimelineBlockId")],
-  ["时间块只有明显重叠才缩进，三层重叠依次形成阶梯", JSON.stringify(overlapDepthList([
+  ["短计时记录保留可点击入口与原编辑删除功能", files.schedule.includes('data-actual-record=') && files.online.includes("editStudyRecord(id)") && files.online.includes("editTimeSession(session)") && files.online.includes("deleteTimeSession(session)") && files.online.includes("formatDurationWithSeconds(session.durationMs)")],
+  ["计划和实际记录使用共用分栏避免互相覆盖", files.schedule.includes("layoutCalendarBlocks([...planned,...recorded])") && files.schedule.includes("lane*100/lanes") && files.schedule.includes("visualEnd")],
+  ["重叠区间分配三个独立通道，相交边界一致", JSON.stringify(overlapDepthList([
     { id: "a", order: 0, top: 0, bottom: 160 },
     { id: "b", order: 1, top: 20, bottom: 130 },
     { id: "c", order: 2, top: 40, bottom: 120 }
   ])) === JSON.stringify([0, 1, 2]) && JSON.stringify(overlapDepthList([
     { id: "a", order: 0, top: 0, bottom: 100 },
     { id: "b", order: 1, top: 80, bottom: 180 }
-  ])) === JSON.stringify([0, 0])],
+  ])) === JSON.stringify([0, 1])],
   ["学习计时跨自然日会拆分并显示分段标记", files.online.includes("function splitSegmentByDay") && files.online.includes("partIndex") && files.online.includes("time-part")],
   ["学习计时暂停后会在详情中显示多个学习段", files.online.includes("segments: [{ startAt: now, endAt: null }]") && files.online.includes("function formatSegmentRanges") && files.online.includes("学习段")],
   ["学习计时英文包含新增关联层级与秒级时长规则", files.i18n.includes("Linked task (optional)") && files.i18n.includes("Also mark this task as done after saving") && files.i18n.includes("$1 sec")],
@@ -249,7 +246,7 @@ const checks = [
   ["凌晨临时延长到 01:30 只在截止后继续提醒", restStateAt(75, 8 * 60, 23 * 60, absoluteExtensionAt(90))?.isRestTime === false && restStateAt(100, 8 * 60, 23 * 60, absoluteExtensionAt(90))?.isRestTime === true],
   ["跨午夜临时延长使用真实截止时间", restStateAt(24 * 60 + 10, 8 * 60, 23 * 60, absoluteExtensionAt(24 * 60 + 30))?.isRestTime === false && restStateAt(24 * 60 + 40, 8 * 60, 23 * 60, absoluteExtensionAt(24 * 60 + 30))?.isRestTime === true],
   ["学习计时支持按学习阶段设置每日目标和专注学习天数", files.online.includes('id="focusDailyGoalHours"') && files.online.includes('id="focusSemester"') && files.online.includes('id="focusStartDate"') && files.online.includes('id="focusEndDate"') && files.online.includes("function countFocusedDays")],
-  ["专注学习计划位于日历侧栏并突出展示专注天数", files.online.includes('class="timer-side"') && files.online.indexOf('class="timer-calendar"') < files.online.indexOf('class="timer-focus-plan"') && files.online.includes("font-size: 24px") && files.online.indexOf('id="timerPauseLimit"') < files.online.indexOf('id="focusDailyGoalHours"')],
+  ["计时器与计划完成情况并行，下方共用日历且保留旧目标", files.online.indexOf('class="timer-card"') < files.online.indexOf('class="timer-focus-plan"') && files.online.indexOf('class="timer-focus-plan"') < files.online.indexOf('class="timer-unified-calendar"') && files.online.includes('id="focusDailyGoalHours"') && files.scheduleCss.includes("#timerPanel .timer-layout")],
   ["每日学习目标使用目标历史，今天修改只影响今天和未来", files.online.includes("targetHistory") && files.online.includes("function setFocusDailyGoal") && files.online.includes("compareDateKeys(entry.fromDate, fromDate) < 0")],
   ["超出作息时间开始计时会先弹休息提醒，用户确认继续后才启动", files.online.includes("pendingTimerStartAfterRest") && files.online.includes("openPreStartRestModal()") && files.online.includes("startTimer({ skipRestCheck: true })")],
   ["学习计时暂停有倒计时，到期自动保存", files.online.includes('id="timerPauseLimit"') && files.online.includes("pauseDeadlineAt") && files.online.includes("finishTimer();") && files.online.includes("已暂停 · 暂停倒计时")],

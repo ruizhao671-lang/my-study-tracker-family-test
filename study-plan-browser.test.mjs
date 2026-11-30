@@ -83,8 +83,9 @@ try{
   assert.equal(await page.evaluate(id=>studyTrackerBridge.getState().semesters.flatMap(s=>s.courses).flatMap(c=>c.categories).flatMap(c=>c.tasks).find(t=>t.id===id).done,canonical.id),false);
   await page.evaluate(id=>studyTrackerBridge.setPlannedTaskDone("kc",id,true),canonical.id);
   await page.evaluate(()=>studyTrackerBridge.openStudyCalendar("2026-12-09"));
-  assert.equal(await page.locator('[data-calendar-item-id^="plan-event:"]').count(),1);
-  await page.locator('[data-action="edit-plan-source"]').first().click();
+  assert.equal(await page.locator('.schedule-event[data-entry^="plan-event:"]').count(),1);
+  await page.locator('.schedule-event[data-entry^="plan-event:"] .schedule-event-open').first().click();
+  await page.locator('[data-schedule="edit-source"]').click();
   const tasksBefore=await page.evaluate(()=>studyTrackerBridge.getState().semesters.flatMap(s=>s.courses).flatMap(c=>c.categories).flatMap(c=>c.tasks).filter(t=>t.planImportKey).map(t=>t.id));
   await page.locator("#degreeDialog [data-close]").click();
   await page.evaluate(hash=>{location.hash=hash;},hash);

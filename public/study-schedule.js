@@ -1,9 +1,10 @@
+import {layoutCalendarBlocks} from "./study-calendar-layout.js";
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
 import {openWeeklyPlanner} from "./study-batch-editor.js";
 import {scheduleDropTime,createScheduleDragFeedback} from "./study-drag-preview.js";
 import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
 import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.30.5";
+const SCHEDULE_VERSION="2026.11.30.6";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -17,6 +18,20 @@ const cancellable=e=>movable(e)||Boolean(e?.taskId&&canExecute(e));
 const movable=e=>!["exam","calendar"].includes(e.kind)&&!["milestone","deadline","reminder"].includes(e.type)&&e.schedulingMode!=="fixed";
 const canExecute=e=>e.kind==="task"?Boolean(e.date):["study","class","workshop"].includes(e.type);
 
+export function calendarNames(e){
+  const course=e.course?.name||e.courseName||w("独立事项","Independent item");
+  const category=e.taskGroup||e.group||e.categoryName||typeLabel(e)||w("学习安排","Study plan");
+  const task=(e.kind==="task"||e.sourceTask?e.title:e.taskTitle||e.taskName||e.title)||"";
+  return {course,category,task:task===category?"":task};
+}
+function calendarTooltip(e){
+  const n=calendarNames(e);
+  return [n.course,n.category,n.task,[e.date,e.startTime&&(e.startTime+(e.endTime?"–"+e.endTime:"")),studySessionHours(e)>0?number(studySessionHours(e))+" h":""].filter(Boolean).join(" · "),e.location,e.detail,e.taskDetail].filter((value,index,all)=>value&&all.indexOf(value)===index).join("\n");
+}
+function calendarNameMarkup(e,{month=false}={}){
+  const n=calendarNames(e);
+  return `<span class="calendar-course-name">${esc(n.course)}</span><span class="calendar-category-name">${e.schedulingMode==="fixed"?"🔒 ":""}${esc(n.category)}</span>${!month&&n.task?`<span class="calendar-task-name">${esc(n.task)}</span>`:""}`;
+}
 const taskPath=e=>[e.group||e.taskGroup,e.kind==="task"||e.sourceTask?e.title:e.taskTitle].filter(Boolean).join(" · ");
 export const calendarStatusClass=e=>"study-status-"+studyEntryStatus(e);
 export function calendarStatusBadge(e,compact=false){
@@ -61,6 +76,19 @@ function windowText(e){
   return parts.join(" · ")||w("完成范围待定","Completion window TBD");
 }
 
+export function planCalendarItems(state,date){
+  courseColorIds=scheduleCourses(state).map(c=>c.id);
+  return studyScheduleEntries(state,date,date).filter(e=>e.date===date).map(e=>{
+    const task=e.taskId?courseStudyTasks(e.course,state.semesters).find(t=>t.id===e.taskId):null;
+    return {...e,done:task?.done??e.done,canonical:task?.canonical??e.canonical,executionAvailable:canExecute(e),statusEndTime:e.endTime||"",planType:e.type,type:"study",title:[e.course.name,taskPath(e),e.kind==="task"||e.sourceTask?"":e.title].filter(Boolean).join(" · "),degreeCourseId:e.course.id,
+      endTime:e.endTime||(e.startTime&&studySessionHours(e)>0&&minutes(e.startTime)+studySessionHours(e)*60<1440?clock(Math.round(minutes(e.startTime)+studySessionHours(e)*60)):""),details:e.detail||"",privatePlanTask:true};
+  });
+}
+
+// Each surface owns view preferences; tasks and records still come from the same state.
+export function createStudySchedule({surface="planner"}={}){
+let size={width:0,height:0},sizeObserver=null,expanded=false;
+const viewports=new Map();
 function renderTaskShelf(items){
   const tasks=items.filter(e=>!e.done&&!e.allocations.length);
   const groups=new Map();
@@ -72,7 +100,7 @@ function renderTaskShelf(items){
   return `<section class="schedule-flexible" data-unschedule="true"><div class="plan-section-title"><h3>${w("待安排任务","Unscheduled tasks")} · ${tasks.length}</h3>${btn(w("分类每周安排","Schedule category weekly"),"weekly-category")}</div>
     <p class="degree-help">${w("拖到日历，或点「安排时间」。排好就从这里移走；拖回来可取消安排。","Drag onto the calendar or choose Schedule. Scheduled tasks leave this area; drag a session back to cancel it.")}</p>
     <label class="task-drop-duration">${w("每次拖入安排","Duration when dropping")}<input class="input" data-drop-hours type="number" min=".25" max="12" step=".25" value="${dropHours}">h</label>
-    <div class="schedule-flexible-grid" data-unschedule="true">${[...groups.values()].map(group=>`<details class="task-shelf-course" data-key="${esc("shelf-course:"+group.course.id)}" data-initial-open><summary><span class="shelf-chevron" aria-hidden="true">▸</span><h4 style="${calendarCourseStyle(group.course)}">${esc(group.course.name)}</h4><small>${[...group.categories.values()].reduce((n,list)=>n+list.length,0)} ${w("项","tasks")}</small></summary>${[...group.categories].map(([name,children])=>`<details class="task-shelf-category" data-task-category="${esc(name)}" data-key="${esc("shelf-category:"+group.course.id+":"+(children[0].categoryId||name))}" data-initial-open><summary ${children.some(e=>e.schedulingMode!=="fixed")&&children[0].categoryId?`draggable="true" data-weekly-drag data-weekly-course="${esc(group.course.id)}" data-weekly-category="${esc(children[0].categoryId)}"`:""}><span class="shelf-chevron" aria-hidden="true">▸</span><h5>${esc(name)}</h5><small>${children.length} ${w("项","tasks")}</small>${children.some(e=>e.schedulingMode!=="fixed")&&children[0].categoryId?`<button class="btn secondary weekly-category-button" type="button" data-weekly-open data-weekly-course="${esc(group.course.id)}" data-weekly-category="${esc(children[0].categoryId)}">${w("每周安排","Schedule weekly")}</button>`:""}</summary><div class="task-group-grid">${children.sort((a,b)=>a.title.localeCompare(b.title,"en",{numeric:true})).map(e=>`<article class="schedule-event plan-task task-brick ${e.taskId===focusTaskId?"is-focused":""}" data-task-source="${esc(e.taskId)}" data-entry="${esc(e.id)}" draggable="${e.schedulingMode!=="fixed"}" style="${calendarCourseStyle(e.course)}">
+    <div class="schedule-flexible-grid" data-unschedule="true">${[...groups.values()].map(group=>`<details class="task-shelf-course" data-key="${esc("shelf-course:"+group.course.id)}" data-initial-open><summary><span class="shelf-chevron" aria-hidden="true">▸</span><h4 style="${calendarCourseStyle(group.course)}">${esc(group.course.name)}</h4><small>${[...group.categories.values()].reduce((n,list)=>n+list.length,0)} ${w("项","tasks")}</small></summary>${[...group.categories].map(([name,children])=>`<details class="task-shelf-category" data-task-category="${esc(name)}" data-key="${esc("shelf-category:"+group.course.id+":"+(children[0].categoryId||name))}" data-initial-open><summary ${children.some(e=>e.schedulingMode!=="fixed")&&children[0].categoryId?`draggable="true" data-weekly-drag data-weekly-course="${esc(group.course.id)}" data-weekly-category="${esc(children[0].categoryId)}"`:""}><span class="shelf-chevron" aria-hidden="true">▸</span><h5>${esc(name)}</h5><small>${children.length} ${w("项","tasks")}</small>${children.some(e=>e.schedulingMode!=="fixed")&&children[0].categoryId?`<button class="btn secondary weekly-category-button" type="button" data-weekly-open data-weekly-course="${esc(group.course.id)}" data-weekly-category="${esc(children[0].categoryId)}">${w("每周安排","Schedule weekly")}</button>`:""}</summary><div class="task-group-grid">${children.sort((a,b)=>a.title.localeCompare(b.title,"en",{numeric:true})).map(e=>`<article class="schedule-event plan-task task-brick ${focusTaskId&&e.taskId===focusTaskId?"is-focused":""}" data-task-source="${esc(e.taskId)}" data-entry="${esc(e.id)}" draggable="${e.schedulingMode!=="fixed"}" style="${calendarCourseStyle(e.course)}">
       <div class="task-brick-head"><button type="button" class="task-mode-button" data-task-mode>${e.schedulingMode==="fixed"?w("🔒 固定时间待定","🔒 Fixed · time TBD"):w("自由安排","Flexible")} ▾</button><label class="task-brick-done"><input type="checkbox" data-task-done>${w("完成","Done")}</label></div>
       <strong>${esc(taskPath(e))}</strong><button class="task-window-label" type="button" data-task-window>${esc(windowText(e))} ✎</button>
       <small>${w("预计 ","Estimated ")}${e.hours==null?w("未估算","Unknown"):number(e.hours)+" h"} · ${w("实际 ","Actual ")}${number(e.actualHours)} h</small>
@@ -82,18 +110,10 @@ function renderTaskShelf(items){
 }
 
 let selectedDate=today(),filter="",selectedCourses=null,coursePickerOpen=false,coursePickerExtraOpen=false,courseGrouping="stage",mode="week",dragging="",dropHours=2,focusTaskId="";
-export function selectStudySchedule(courseId="",date="",{view="week",taskId="",stageId=""}={}){
+function selectStudySchedule(courseId="",date="",{view="week",taskId="",stageId=""}={}){
   filter=courseId;selectedCourses=courseId?[courseId]:null;
   if(!courseId&&stageId){const state=window.studyTrackerBridge.getState(),ids=new Set(state.semesters.find(s=>s.id===stageId)?.courses.map(c=>c.id)||[]);selectedCourses=scheduleCourses(state).filter(c=>ids.has(c.courseId)).map(c=>c.id);}
   coursePickerOpen=false;selectedDate=date||today();mode=["month","week","day"].includes(view)?view:"week";focusTaskId=taskId;
-}
-export function planCalendarItems(state,date){
-  courseColorIds=scheduleCourses(state).map(c=>c.id);
-  return studyScheduleEntries(state,date,date).filter(e=>e.date===date).map(e=>{
-    const task=e.taskId?courseStudyTasks(e.course,state.semesters).find(t=>t.id===e.taskId):null;
-    return {...e,done:task?.done??e.done,canonical:task?.canonical??e.canonical,executionAvailable:canExecute(e),statusEndTime:e.endTime||"",planType:e.type,type:"study",title:[e.course.name,taskPath(e),e.kind==="task"||e.sourceTask?"":e.title].filter(Boolean).join(" · "),degreeCourseId:e.course.id,
-      endTime:e.endTime||(e.startTime&&studySessionHours(e)>0&&minutes(e.startTime)+studySessionHours(e)*60<1440?clock(Math.round(minutes(e.startTime)+studySessionHours(e)*60)):""),details:e.detail||"",privatePlanTask:true};
-  });
 }
 
 function renderScheduleMonth(state,first,last,entries,sessions){
@@ -103,7 +123,7 @@ function renderScheduleMonth(state,first,last,entries,sessions){
   const days=new Map();
   for(const entry of entries){if(!entry.date)continue;if(!days.has(entry.date))days.set(entry.date,[]);days.get(entry.date).push(entry);}
   for(const items of days.values())items.sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||"")||a.title.localeCompare(b.title));
-  const actual=new Map();for(const session of sessions){const date=localDate(session.startAt);actual.set(date,(actual.get(date)||0)+(Number(session.durationMs)||0)/3600000);}
+  const actual=new Map();for(const session of sessions){const date=localDate(session.startAt);if(!actual.has(date))actual.set(date,[]);actual.get(date).push(session);}
   let cells=`<div class="schedule-month-weekday month-kw-head">${w("周次","Week")}</div>`+Array.from({length:7},(_,i)=>`<div class="schedule-month-weekday">${esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{weekday:"short"}).format(new Date(addPlanDays("2026-11-23",i)+"T12:00:00")))}</div>`).join("");
   for(let i=0;i<count;i++){
     const date=addPlanDays(gridStart,i),outside=date<first||date>last;
@@ -111,51 +131,77 @@ function renderScheduleMonth(state,first,last,entries,sessions){
     const events=outside?[]:days.get(date)||[];
     cells+=`<div class="schedule-month-day ${outside?"is-outside":""} ${date===today()?"is-today":""}" data-month-date="${date}" ${outside?"":'data-drop-date="'+date+'"'}>
       <button type="button" class="schedule-month-date" data-day="${date}" aria-label="${date} · ${w("查看日视图","Open day view")}">${Number(date.slice(8))}</button>
-      <div class="schedule-month-events">${events.slice(0,3).map(e=>{const title=[e.schedulingMode==="fixed"?"🔒":"",e.startTime||typeLabel(e),e.course.name,taskPath(e)||e.title].filter(Boolean).join(" · ");return `<div class="schedule-month-entry-wrap" data-entry="${esc(e.id)}" draggable="${cancellable(e)}"><button type="button" class="schedule-month-entry ${calendarStatusClass(e)}" style="${calendarCourseStyle(e.course)}" data-scheduling-mode="${esc(e.schedulingMode||"")}" draggable="${movable(e)}" title="${esc(title)}" aria-label="${esc(title)}">${e.schedulingMode==="fixed"?"🔒 ":""}${e.startTime?`<b>${esc(e.startTime)}</b> `:""}${esc([e.course.name,taskPath(e)||e.title].filter(Boolean).join(" · "))}</button>${e.kind!=="exam"&&e.kind!=="calendar"?`<button class="schedule-delete-x" type="button" data-delete-calendar aria-label="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}">×</button>`:""}</div>`;}).join("")}
-      ${events.length>3?`<button type="button" class="schedule-month-more" data-day="${date}">+${events.length-3} ${w("项，查看当天","more; open day")}</button>`:""}</div>
-      ${actual.get(date)?`<button class="schedule-month-actual study-status-record" type="button" data-actual-date="${date}">${w("实际","Actual")} ${number(actual.get(date))} h</button>`:""}</div>`;
+      <div class="schedule-month-events">${events.map(e=>{const title=calendarTooltip(e);return `<div class="schedule-month-entry-wrap" data-entry="${esc(e.id)}" draggable="${cancellable(e)}"><button type="button" class="schedule-month-entry ${calendarStatusClass(e)}" style="${calendarCourseStyle(e.course)}" data-scheduling-mode="${esc(e.schedulingMode||"")}" draggable="${movable(e)}" title="${esc(title)}" aria-label="${esc(title)}">${e.startTime?`<b class="calendar-clock">${esc(e.startTime)}</b>`:""}${calendarNameMarkup(e,{month:true})}</button>${e.kind!=="exam"&&e.kind!=="calendar"?`<button class="schedule-delete-x" type="button" data-delete-calendar aria-label="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}">×</button>`:""}</div>`;}).join("")}
+      </div>
+      ${(actual.get(date)||[]).map(record=>`<button class="schedule-month-actual study-status-record" type="button" data-actual-date="${date}" data-actual-record="${esc(record.id)}" title="${esc([record.courseName,record.categoryName,record.taskName,date,record.note].filter(Boolean).join("\n"))}">${calendarNameMarkup({...record,type:"study"},{month:true})}<b class="calendar-clock">${w("实际","Actual")} ${number(record.durationMs/3600000)} h</b></button>`).join("")}</div>`;
   }
   return `<div class="schedule-month" aria-label="${w("学习时间表月视图","Monthly study timetable")}">${cells}</div><p class="schedule-month-help">${w("点击日期看具体时段。KW 旁的第几周按所在时间区间计算，上课期间和假期分别计数；任务数只统计所选课程。","Click a date for time slots. Week numbers follow the current study period or break; task counts use the selected courses.")}</p>`;
 }
 
-export function renderStudySchedule(state){
+function renderStudySchedule(state){
   const courses=scheduleCourses(state);courseColorIds=courses.map(c=>c.id);
   selectedCourses=normalizeScheduleSelection(state,selectedCourses);filter=selectedCourses?.length===1?selectedCourses[0]:"";
   const {first,last,dates}=studySchedulePeriod(selectedDate,mode);
-  const entries=(mode==="month"?studyMonthEntries(state,first,last):studyCalendarEntries(state,first,last)).filter(e=>matchesScheduleCourses(selectedCourses,e.course.id)),allTasks=studyTaskItems(state,first,last).filter(e=>matchesScheduleCourses(selectedCourses,e.course.id)),plans=entries.filter(canExecute),weekPlans=plans.filter(e=>e.date||e.weekOf);
+  const taskDetails=new Map(state.semesters.flatMap(stage=>stage.courses.flatMap(course=>course.categories.flatMap(category=>category.tasks.map(task=>[task.id,task.detail])))));
+  const entries=(mode==="month"?studyMonthEntries(state,first,last):studyCalendarEntries(state,first,last)).filter(e=>matchesScheduleCourses(selectedCourses,e.course.id)).map(e=>({...e,taskDetail:taskDetails.get(e.taskId)||""})),allTasks=studyTaskItems(state,first,last).filter(e=>matchesScheduleCourses(selectedCourses,e.course.id)),plans=entries.filter(canExecute),weekPlans=plans.filter(e=>e.date||e.weekOf);
   const localDate=time=>{const d=new Date(time);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
-  const sessions=(state.timer?.sessions||[]).filter(s=>localDate(s.startAt)>=first&&localDate(s.startAt)<=last&&(selectedCourses===null||courses.some(c=>c.courseId===s.courseId&&matchesScheduleCourses(selectedCourses,c.id))));
+  const sessions=(state.timer?.sessions||[]).filter(s=>localDate(s.startAt)>=first&&localDate(s.startAt)<=last&&(selectedCourses===null||courses.some(c=>c.courseId===s.courseId&&matchesScheduleCourses(selectedCourses,c.id)))).map(record=>{
+    const raw=state.semesters.flatMap(stage=>stage.courses).find(c=>c.id===record.courseId),category=raw?.categories.find(c=>c.id===record.categoryId||c.tasks.some(t=>t.id===record.taskId)),task=category?.tasks.find(t=>t.id===record.taskId);
+    return {...record,courseName:record.courseName||raw?.name,categoryName:record.categoryName||category?.name,taskName:record.taskName||task?.title};
+  });
+  const unfinished=allTasks.filter(e=>!e.done&&(e.bucket==="current"||e.allocations.some(slot=>slot.date>=first&&slot.date<=last))),unestimated=unfinished.filter(e=>e.hours==null).length;
   const timed=entries.filter(e=>e.date&&e.startTime);
   const begin=Math.min(8,...timed.map(e=>Math.floor(minutes(e.startTime)/60)),...sessions.map(s=>new Date(s.startAt).getHours()));
   const end=Math.min(24,Math.max(20,...timed.map(e=>Math.ceil((e.endTime?minutes(e.endTime):minutes(e.startTime)+Math.max(.5,studySessionHours(e)||.5)*60)/60)),...sessions.map(s=>new Date(s.endAt).getHours()+1))),height=(end-begin)*56;
   const execution=(e,compact=false)=>canExecute(e)?`<label class="schedule-execution"><input type="checkbox" data-schedule-execute ${e.executed?"checked":""}>${compact?w("已执行","Executed"):w("已按计划执行","Executed as planned")}</label>`:"";
   function card(e,style=""){
-    return `<article class="schedule-event ${esc(e.kind==="task"?"plan-task":e.type)} ${e.done?"done":""} ${e.executed?"executed":""} ${calendarStatusClass(e)} ${e.taskId===focusTaskId?"is-focused":""}" draggable="${cancellable(e)}" data-scheduling-mode="${esc(e.schedulingMode||"")}" data-study-status="${studyEntryStatus(e)}" data-task-source-id="${esc(e.taskId||"")}" data-entry="${esc(e.id)}" style="${calendarCourseStyle(e.course)}${style}">
-      ${e.kind!=="exam"&&e.kind!=="calendar"?`<button type="button" class="schedule-delete-x" data-delete-calendar title="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}" aria-label="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}">×</button>`:""}${movable(e)?`<button type="button" class="schedule-drag-grip" data-drag-entry draggable="true" aria-label="${w("拖动此时段","Drag this session")}">⠿</button>`:""}<button class="schedule-event-open" type="button" title="${esc([e.course.name,taskPath(e),e.kind==="task"||e.sourceTask?"":e.title].filter(Boolean).join(" · "))}"><span class="schedule-type">${e.schedulingMode==="fixed"?"🔒 "+w("固定时间","Fixed time")+" · ":""}${esc(typeLabel(e))}</span><strong>${e.schedulingMode==="fixed"?"🔒 ":""}${esc(e.kind==="task"||e.sourceTask?taskPath(e)||e.title:e.title)}</strong><span>${esc(e.course.name)}</span><b>${esc(e.startTime?e.startTime+(e.endTime?"–"+e.endTime:""):e.period||(e.date?w("全天","All day"):w("待安排","Unscheduled")))}${studySessionHours(e)>0?" · "+number(studySessionHours(e))+" h":""}</b></button>${calendarStatusBadge(e,true)}${execution(e,true)}${movable(e)&&canExecute(e)&&e.date&&e.startTime?`<button type="button" draggable="false" class="schedule-resize" data-resize-entry aria-label="${w("拖动调整时长；也可点击时段编辑","Drag to resize, or click the session to edit")}"></button>`:""}
+    return `<article class="schedule-event ${esc(e.kind==="task"?"plan-task":e.type)} ${e.done?"done":""} ${e.executed?"executed":""} ${calendarStatusClass(e)} ${focusTaskId&&e.taskId===focusTaskId?"is-focused":""}" draggable="${cancellable(e)}" data-scheduling-mode="${esc(e.schedulingMode||"")}" data-study-status="${studyEntryStatus(e)}" data-task-source-id="${esc(e.taskId||"")}" data-entry="${esc(e.id)}" style="${calendarCourseStyle(e.course)}${style}">
+      ${e.kind!=="exam"&&e.kind!=="calendar"?`<button type="button" class="schedule-delete-x" data-delete-calendar title="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}" aria-label="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}">×</button>`:""}${movable(e)?`<button type="button" class="schedule-drag-grip" data-drag-entry draggable="true" aria-label="${w("拖动此时段","Drag this session")}">⠿</button>`:""}<button class="schedule-event-open" type="button" title="${esc(calendarTooltip(e))}" aria-label="${esc(calendarTooltip(e))}">${calendarNameMarkup(e)}<b class="calendar-clock">${esc(e.startTime?e.startTime+(e.endTime?"–"+e.endTime:""):e.period||(e.date?w("全天","All day"):w("待安排","Unscheduled")))}${studySessionHours(e)>0?" · "+number(studySessionHours(e))+" h":""}</b></button>${calendarStatusBadge(e,true)}${execution(e,true)}${movable(e)&&canExecute(e)&&e.date&&e.startTime?`<button type="button" draggable="false" class="schedule-resize" data-resize-entry aria-label="${w("拖动调整时长；也可点击时段编辑","Drag to resize, or click the session to edit")}"></button>`:""}
       ${e.kind==="task"&&!e.date?`<button class="btn secondary" type="button" data-plan-task-time>${w("安排学习时段","Plan a study session")}</button>`:""}</article>`;
   }
-  return `<section class="study-schedule ${mode==="month"?"is-month-view":""}"><header class="schedule-controls"><div>${btn("‹","prev")}${btn(w("今天","Today"),"today")}${btn("›","next")}</div><div class="schedule-week-heading"><strong>${mode==="month"?esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{year:"numeric",month:"long"}).format(new Date(first+"T12:00:00"))):first+" — "+last}</strong><small data-calendar-week>${mode==="month"?w("点击日期查看具体时段","Click a date for time slots"):esc(studyWeekLabel(selectedDate,state.degreePlan,en(),{dates:false}))}</small></div><div class="schedule-view-switch">${[["month",w("月视图","Month")],["week",w("周视图","Week")],["day",w("日视图","Day")]].map(([value,label])=>`<button class="btn secondary" type="button" data-schedule="${value}" aria-pressed="${mode===value}">${label}</button>`).join("")}</div>
+  return `<section class="study-schedule ${mode==="month"?"is-month-view":""} ${expanded?"calendar-expanded":""} ${window.studyTrackerBridge?.getDegreeWorkspace?.()?.editable===false?"is-readonly":""}" data-calendar-surface="${surface}"><header class="schedule-controls"><div>${btn("‹","prev")}${btn(w("今天","Today"),"today")}${btn("›","next")}</div><div class="schedule-week-heading"><strong>${mode==="month"?esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{year:"numeric",month:"long"}).format(new Date(first+"T12:00:00"))):first+" — "+last}</strong><small data-calendar-week>${mode==="month"?w("点击日期查看具体时段","Click a date for time slots"):esc(studyWeekLabel(selectedDate,state.degreePlan,en(),{dates:false}))}</small></div><div class="schedule-view-switch">${[["month",w("月视图","Month")],["week",w("周视图","Week")],["day",w("日视图","Day")]].map(([value,label])=>`<button class="btn secondary" type="button" data-schedule="${value}" aria-pressed="${mode===value}">${label}</button>`).join("")}</div>
     ${renderScheduleCourseFilter(state,selectedCourses,coursePickerOpen,courseGrouping,coursePickerExtraOpen)}
-    <label>${w("跳到日期","Go to date")}<input class="input" type="date" data-schedule-date value="${selectedDate}"></label>${filter?btn(w("课程任务","Course tasks"),"edit-course"):""}${btn(w("+ 添加日历事项","＋ Add calendar event"),"new-session")}${btn(w("返回学习计时","Back to study timer"),"timer-calendar")}<small class="schedule-version" data-schedule-version title="${w("当前载入的时间表版本","Loaded timetable version")}">v${SCHEDULE_VERSION}</small></header>
-    <div class="schedule-summary"><span>${mode==="month"?w("本月计划","Planned this month"):w("本周 / 当日计划","Planned this period")}<b>${number(weekPlans.reduce((n,e)=>n+studySessionHours(e),0))} h</b></span><span>${w("按计划执行","Plan execution")}<b>${weekPlans.filter(e=>e.executed).length} / ${weekPlans.length}</b></span><span>${w("实际学习计时","Actual study time")}<b>${number(sessions.reduce((n,s)=>n+s.durationMs/3600000,0))} h</b></span><span>${mode==="month"?w("本月未完成任务预计","This month’s incomplete task estimates"):w("本周未完成任务预计","This week’s incomplete task estimates")}<b>${number(allTasks.filter(e=>e.bucket==="current").reduce((n,e)=>n+(e.hours??0),0))} h</b></span></div>
+    <label>${w("跳到日期","Go to date")}<input class="input" type="date" data-schedule-date value="${selectedDate}"></label>${filter?btn(w("课程任务","Course tasks"),"edit-course"):""}${btn(w("+ 安排学习时段","＋ Plan study session"),"new-session")}${surface==="planner"?btn(w("查看学习计时","Open study timer"),"timer-calendar"):""}<small class="schedule-version" data-schedule-version title="${w("当前载入的时间表版本","Loaded timetable version")}">v${SCHEDULE_VERSION}</small></header>
+    <div class="schedule-summary"><span>${mode==="month"?w("本月计划","Planned this month"):w("本周 / 当日计划","Planned this period")}<b>${number(weekPlans.reduce((n,e)=>n+studySessionHours(e),0))} h</b></span><span>${w("计划任务时段已执行","Executed plan sessions")}<b>${weekPlans.filter(e=>e.executed).length} / ${weekPlans.length}</b></span><span>${w("实际学习计时","Actual study time")}<b>${number(sessions.reduce((n,s)=>n+s.durationMs/3600000,0))} h</b></span><span>${mode==="month"?w("本月未完成内容任务预计用时","Incomplete content task estimates this month"):w("未完成内容任务预计用时","Incomplete content task estimates")}<b>${number(unfinished.reduce((n,e)=>n+(e.hours??0),0))} h${unestimated?" + "+unestimated+" "+w("项未估算","unestimated"):""}</b></span></div>
     <p class="degree-help">${w("彩色块是计划，虚线块是实际计时。执行勾选、内容任务完成和实际计时分别保存。","Colored blocks are plans; dashed blocks are actual time. Execution, task completion and actual time are saved separately.")}</p>
     ${renderCalendarLegend()}<p class="course-color-note">${w("每门课用不同顶边颜色；侧边与状态文字表示是否完成。","Each course has a different top color; side colors and labels show status.")}</p>
     <div class="schedule-workspace"><aside class="schedule-plan-list">${renderTaskShelf(allTasks)}</aside>
-    ${mode==="month"?`<div class="schedule-scroll schedule-month-scroll">${renderScheduleMonth(state,first,last,entries,sessions)}</div>`:`<div class="schedule-scroll"><div class="schedule-table" style="--days:${dates.length};min-width:${dates.length===1?300:850}px">
+    <section class="calendar-resize-frame" style="${!expanded&&size.width?"width:"+size.width+"px;":""}${!expanded&&size.height?"height:"+size.height+"px;":""}"><div class="calendar-size-tools"><small>${w("右下角可拖动调整日历大小","Drag the bottom-right corner to resize")}</small>${btn(expanded?w("收起放大","Exit expanded view"):w("放大日历","Expand calendar"),"expand-calendar")}${btn(w("还原大小","Reset size"),"reset-calendar")}</div>${mode==="month"?`<div class="schedule-scroll schedule-month-scroll">${renderScheduleMonth(state,first,last,entries,sessions)}</div>`:`<div class="schedule-scroll"><div class="schedule-table" style="--days:${dates.length};min-width:${dates.length===1?300:850}px">
       <div class="schedule-day-head schedule-axis">${w("时间","Time")}</div>${dates.map(d=>`<button class="schedule-day-head ${d===today()?"is-today":""}" data-day="${d}" type="button">${esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{weekday:"short",month:"numeric",day:"numeric"}).format(new Date(d+"T12:00:00")))}</button>`).join("")}
       <div class="schedule-all-day schedule-axis">${w("全天","All day")}</div>${dates.map(d=>`<div class="schedule-all-day" data-drop-date="${d}">${entries.filter(e=>e.date===d&&!e.startTime).map(e=>card(e)).join("")}</div>`).join("")}
       <div class="schedule-axis schedule-hours" style="height:${height}px">${Array.from({length:end-begin},(_,i)=>`<span style="top:${i*56}px">${clock((begin+i)*60)}</span>`).join("")}</div>
       ${dates.map(d=>{
-        const placed=entries.filter(e=>e.date===d&&e.startTime).sort((a,b)=>a.startTime.localeCompare(b.startTime)).map(e=>({e,start:minutes(e.startTime),end:Math.min(1440,e.endTime?minutes(e.endTime):minutes(e.startTime)+Math.max(.5,studySessionHours(e)||.5)*60)}));
-        let group=[],groupEnd=0;for(const item of placed){if(item.start>=groupEnd){group=[];groupEnd=0;}item.lane=0;while(group.some(g=>g.end>item.start&&g.lane===item.lane))item.lane++;group.push(item);groupEnd=Math.max(groupEnd,item.end);const lanes=Math.max(...group.map(g=>g.lane))+1;for(const member of group)member.lanes=Math.max(member.lanes||1,lanes);}
-        return `<div class="schedule-day-grid" data-drop-date="${d}" data-start-hour="${begin}" style="height:${height}px">${placed.map(({e,start,end,lane,lanes})=>card(e,`top:${(start-begin*60)*56/60}px;height:${Math.max(70,(end-start)*56/60-3)}px;left:${lane*100/lanes}%;width:${100/lanes}%;`)).join("")}
-        ${sessions.filter(s=>localDate(s.startAt)===d).map(s=>{const st=new Date(s.startAt),et=new Date(s.endAt),start=st.getHours()*60+st.getMinutes(),end=et.getHours()*60+et.getMinutes();return `<button class="schedule-actual study-status-record" type="button" data-actual-date="${d}" style="top:${Math.max(0,(start-begin*60)*56/60)}px;height:${Math.max(36,(end-start)*56/60-3)}px">${w("实际","Actual")} ${number(s.durationMs/3600000)} h · ${esc([s.categoryName,s.taskName||s.courseName].filter(Boolean).join(" · "))}</button>`;}).join("")}</div>`;
-      }).join("")}</div></div>`}</div>
+        const planned=entries.filter(e=>e.date===d&&e.startTime).map(e=>{
+          const start=minutes(e.startTime),end=Math.min(1440,e.endTime?minutes(e.endTime):start+Math.max(.5,studySessionHours(e)||.5)*60);
+          return {e,start,end,visualEnd:Math.max(end,start+73*60/56)};
+        });
+        const recorded=sessions.filter(s=>localDate(s.startAt)===d).map(s=>{
+          const st=new Date(s.startAt),et=new Date(s.endAt),start=st.getHours()*60+st.getMinutes(),end=localDate(s.endAt)>d?1440:et.getHours()*60+et.getMinutes()+et.getSeconds()/60;
+          const raw=state.semesters.flatMap(stage=>stage.courses).find(c=>c.id===s.courseId),category=raw?.categories.find(c=>c.id===s.categoryId||c.tasks.some(t=>t.id===s.taskId)),task=category?.tasks.find(t=>t.id===s.taskId);
+          return {record:{...s,courseName:s.courseName||raw?.name,categoryName:s.categoryName||category?.name,taskName:s.taskName||task?.title},start,end,visualEnd:Math.max(end,start+45*60/56)};
+        });
+        const placed=layoutCalendarBlocks([...planned,...recorded]);
+        return `<div class="schedule-day-grid" data-drop-date="${d}" data-start-hour="${begin}" style="height:${height}px">${placed.map(({e,record,start,end,lane,lanes})=>{
+          const style=`top:${Math.max(0,(start-begin*60)*56/60)}px;height:${Math.max(record?42:70,(end-start)*56/60-3)}px;left:${lane*100/lanes}%;width:${100/lanes}%;`;
+          if(!record)return card(e,style);
+          const s=record,title=[s.courseName,s.categoryName,s.taskName,clock(Math.floor(start))+"–"+(end===1440?"24:00":clock(Math.floor(end))),number(s.durationMs/3600000)+" h",s.note].filter(Boolean).join("\n");
+          return `<button class="schedule-actual study-status-record" type="button" data-actual-date="${d}" data-actual-record="${esc(s.id)}" title="${esc(title)}" style="${style}">${calendarNameMarkup({...s,type:"study"})}<b class="calendar-clock">${w("实际","Actual")} ${number(s.durationMs/3600000)} h</b></button>`;
+        }).join("")}</div>`;
+
+      }).join("")}</div></div>`}</section></div>
     </section>`;
 }
 
-export function bindStudySchedule(panel,{bridge,showDialog,render}){
+function bindStudySchedule(panel,{bridge,showDialog,render}){
   const root=panel.querySelector(".study-schedule");if(!root)return;
+  const viewport=root.querySelector(".schedule-scroll"),viewportKey=JSON.stringify([selectedDate,mode,selectedCourses]);
+  if(viewport){const saved=viewports.get(viewportKey);if(saved){viewport.scrollTop=saved.top;viewport.scrollLeft=saved.left;}viewport.addEventListener("scroll",()=>{viewports.set(viewportKey,{top:viewport.scrollTop,left:viewport.scrollLeft});if(viewports.size>40)viewports.delete(viewports.keys().next().value);},{passive:true});}
+  sizeObserver?.disconnect();
+  const frame=root.querySelector(".calendar-resize-frame");
+  if(frame&&typeof ResizeObserver!=="undefined"){
+    let userResized=false;frame.addEventListener("pointerdown",e=>{const r=frame.getBoundingClientRect();userResized=e.clientX>r.right-24&&e.clientY>r.bottom-24;});
+    sizeObserver=new ResizeObserver(()=>{if(userResized){size={width:frame.offsetWidth,height:frame.offsetHeight};}});sizeObserver.observe(frame);
+  }
   const state=bridge.getState(),courses=scheduleCourses(state),dragFeedback=createScheduleDragFeedback(root);
   bindScheduleCourseFilter(root,state,selectedCourses,{grouping:courseGrouping,toggle:open=>{coursePickerOpen=open;},change:(next,{scroll,focus,query,grouping=courseGrouping,extrasOpen=false})=>{
     selectedCourses=next;focusTaskId="";coursePickerOpen=true;courseGrouping=grouping;coursePickerExtraOpen=extrasOpen;render();
@@ -207,7 +253,13 @@ function editWindow(task){
     });
 }
   function openSession(entry=null,plannedTask=null,preset={}){
+    if(entry&&bridge.getDegreeWorkspace().editable===false){
+      showDialog(w("日历详情","Calendar details"),`<p style="white-space:pre-wrap">${esc(calendarTooltip(entry))}</p>`,()=>{});
+      return;
+    }
+    if(entry?.kind==="calendar"&&bridge.editCalendarEntry){bridge.editCalendarEntry(entry);return;}
     if(entry?.kind==="calendar"){showDialog(w("事项 · ","Calendar item · ")+entry.title,`<p>${esc(entry.date)} ${esc(entry.startTime||w("全天","All day"))}${entry.endTime?"–"+esc(entry.endTime):""}</p><p>${esc(entry.detail||"")}</p>`,()=>bridge.openStudyCalendar(entry.date),w("查看学习计时日历","Open timer calendar"));return;}
+    if(entry?.kind==="exam"&&bridge.editCalendarEntry){bridge.editCalendarEntry(entry);return;}
     if(entry?.kind==="exam"){showDialog(w("考试 · ","Exam · ")+entry.title,`<p>${esc(entry.date)} ${esc(entry.startTime||w("具体时间待公布","Time pending"))}${entry.endTime?"–"+esc(entry.endTime):""}</p>${entry.location?`<p>${esc(entry.location)}</p>`:""}<p>${esc(entry.detail||"")}</p><p class="degree-help">${w("考试来自毕业规划或学习计时日历，日历中会单独用紫色标识。","Exams come from the degree planner or timer calendar and are marked in purple.")}</p>`,()=>bridge.openStudyCalendar(entry.date),w("查看学习计时日历","Open timer calendar"));return;}
     let course=courses.find(c=>c.id===(entry?.course.id||plannedTask?.course.id||filter))||courses[0];
     if(!course)return;
@@ -302,10 +354,17 @@ function editWindow(task){
     const card=e.target.closest("[data-entry]");
     if(e.target.closest("[data-plan-task-time]")){openSession(null,find(card.dataset.entry));return;}
     if(card){const entry=find(card.dataset.entry);if(e.target.closest("[data-delete-calendar]")){if(entry.taskId)deleteTask({...entry,title:entry.taskTitle||entry.title});else if(confirm(w("删除这个日历事项？","Delete this calendar event?")))bridge.removeStudyScheduleEntry(entry.course.id,entry.id,entry.date||"");return;}openSession(entry);return;}
-    const actual=e.target.closest("[data-actual-date]");if(actual){bridge.openStudyCalendar(actual.dataset.actualDate);return;}
+    const actual=e.target.closest("[data-actual-date]");if(actual){
+      if(actual.dataset.actualRecord)bridge.editStudyRecord?.(actual.dataset.actualRecord);
+      else if(surface==="timer"){selectedDate=actual.dataset.actualDate;mode="day";render();}
+      else bridge.openStudyCalendar(actual.dataset.actualDate);
+      return;
+    }
     const week=e.target.closest("[data-month-week]");if(week){selectedDate=week.dataset.monthWeek;mode="week";render();return;}
     const day=e.target.closest("[data-day],[data-month-date]");if(day){selectedDate=day.dataset.day||day.dataset.monthDate;mode="day";render();return;}
     const action=e.target.closest("[data-schedule]")?.dataset.schedule;if(!action)return;
+    if(action==="expand-calendar"){expanded=!expanded;render();panel.querySelector('[data-schedule="expand-calendar"]')?.focus({preventScroll:true});return;}
+    if(action==="reset-calendar"){size={width:0,height:0};render();return;}
     if(action==="timer-calendar"){bridge.openStudyCalendar(selectedDate);return;}
     if(action==="new-session"){openSession();return;}
     if(action==="weekly-category"){weekly();return;}
@@ -319,6 +378,7 @@ function editWindow(task){
     if(e.target.matches("[data-schedule-execute]")){const entry=find(e.target.closest("[data-entry]").dataset.entry);patch(entry,{executed:e.target.checked});return;}
     if(e.target.matches("[data-schedule-date]")&&e.target.value){selectedDate=e.target.value;render();}
   });
+  root.addEventListener("keydown",e=>{if(e.key==="Escape"&&expanded){expanded=false;render();}});
   let dropPreview=null;
   function dropTarget(source,cell,clientY){
     const category=source.startsWith("category:"),brick=source.startsWith("task-brick:");
@@ -392,3 +452,19 @@ function editWindow(task){
     handle.addEventListener("pointermove",move);handle.addEventListener("pointerup",finish);handle.addEventListener("pointercancel",cancel);
   });
 }
+
+  function getLocation(){return {date:selectedDate,view:mode,courses:selectedCourses,taskId:focusTaskId};}
+  function restoreLocation(value={}){
+    if(/^\d{4}-\d{2}-\d{2}$/.test(value.date||""))selectedDate=value.date;
+    if(["day","week","month"].includes(value.view))mode=value.view;
+    selectedCourses=Array.isArray(value.courses)?value.courses.filter(id=>typeof id==="string"):null;
+    filter=selectedCourses?.length===1?selectedCourses[0]:"";focusTaskId=value.taskId||"";coursePickerOpen=false;
+  }
+  return {render:renderStudySchedule,bind:bindStudySchedule,select:selectStudySchedule,getLocation,restoreLocation};
+}
+const planner=createStudySchedule();
+export const renderStudySchedule=(...args)=>planner.render(...args);
+export const bindStudySchedule=(...args)=>planner.bind(...args);
+export const selectStudySchedule=(...args)=>planner.select(...args);
+export const studyScheduleLocation=()=>planner.getLocation();
+export const restoreStudyScheduleLocation=value=>planner.restoreLocation(value);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Study Tracker</title>
   <link rel="stylesheet" href="degree-plan.css">
-  <link rel="stylesheet" href="study-plan.css?v=20261130-5">
+  <link rel="stylesheet" href="study-plan.css?v=20261130-6">
   <link rel="stylesheet" href="exam-hourglass.css">
   <style>
     :root {
@@ -2038,11 +2038,17 @@
       </aside>
     </section>
 
+    <div class="app-navigation-row">
     <nav class="app-switch" aria-label="板块切换">
       <button class="panel-tab active" id="systemPanelBtn" type="button">学习进度记录</button>
       <button class="panel-tab" id="timerPanelBtn" type="button">学习计时</button>
       <button class="panel-tab" id="degreePanelBtn" type="button" hidden>毕业规划</button>
     </nav>
+      <div class="history-actions" aria-label="数据更改历史">
+        <button class="btn secondary" id="undoBtn" type="button" title="撤销任务与计划更改，保留实际计时；页面返回请用浏览器后退" disabled>↶ 撤销更改</button>
+        <button class="btn secondary" id="redoBtn" type="button" title="重做已撤销的任务与计划更改" disabled>↷ 重做更改</button>
+      </div>
+    </div>
 
     <section id="examHourglass" aria-label="Exam countdown" hidden></section>
     <section id="degreePanel" aria-labelledby="degreePanelBtn" hidden></section>
@@ -2069,10 +2075,7 @@
         <button class="segment" id="chartViewBtn" type="button">饼状图</button>
         <button class="segment" id="gardenViewBtn" type="button">菜地</button>
       </div>
-      <div class="history-actions">
-        <button class="btn secondary" id="undoBtn" type="button" disabled>↶ 上一步</button>
-        <button class="btn secondary" id="redoBtn" type="button" disabled>↷ 下一步</button>
-      </div>
+
     </section>
 
     <section class="stats study-system-section" aria-label="学习统计">
@@ -2173,25 +2176,8 @@
           </div>
         </article>
 
-        <div class="timer-side">
-          <div class="timer-calendar">
-            <div class="timer-calendar-header">
-              <button class="btn secondary" id="timerPrevMonthBtn" type="button">上个月</button>
-              <h2 id="timerMonthTitle">本月记录</h2>
-              <button class="btn secondary" id="timerNextMonthBtn" type="button">下个月</button>
-            </div>
-            <div class="timer-calendar-actions">
-              <button class="btn secondary" id="timerWeekPlanBtn" type="button">全部课程周计划</button>
-              <button class="btn secondary" id="addExamBtn" type="button">+ 添加考试</button>
-              <button class="btn secondary" id="addReminderBtn" type="button">+ 添加事项</button>
-            </div>
-            <div id="timerCalendarLegend"></div>
-            <div class="calendar-grid" id="timerCalendarGrid"></div>
-            <div id="timerTaskWeeks"></div>
-          </div>
-
           <section class="timer-focus-plan" aria-label="计划完成情况">
-            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.5</small></div>
+            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.6</small></div>
             <div id="studyPlanReview"></div>
             <details class="legacy-focus-goals"><summary>每日时长目标（保留）</summary>
             <div class="timer-focus-grid">
@@ -2216,22 +2202,16 @@
             <p class="focus-hint" id="focusHint">按自然日 00:00 到 24:00 统计；今天修改每日目标，只影响今天和未来。</p>
             </details>
           </section>
-        </div>
       </div>
 
-      <article class="timer-day">
-        <div class="timer-day-header">
-          <div>
-            <h2 id="timerSelectedDateTitle">今天</h2>
-            <p class="day-summary" id="timerDaySummary">总计 0 分钟</p>
-          </div>
-          <div class="timer-day-actions">
-            <button class="btn secondary" id="addManualSessionBtn" type="button">+ 手动添加学习时段</button>
-            <button class="btn secondary" id="timerCloseDayBtn" type="button">收起</button>
-          </div>
-        </div>
-        <div class="day-all-day-items" id="timerDayItems"></div>
-        <div class="day-timeline" id="timerDayTimeline"></div>
+
+      <article class="timer-unified-calendar" aria-label="学习日历">
+        <header class="timer-calendar-toolbar"><h2>学习日历</h2><div class="actions">
+          <button class="btn secondary" id="addManualSessionBtn" type="button">+ 补记实际学习</button>
+          <button class="btn secondary" id="addExamBtn" type="button">+ 添加考试</button>
+          <button class="btn secondary" id="addReminderBtn" type="button">+ 添加事项</button>
+        </div></header>
+        <div id="timerSchedule"></div>
       </article>
     </section>
   </main>
@@ -2347,7 +2327,7 @@
 
   <script src="cloud-bootstrap.js"></script>
   <script type="module" src="api-sync.js"></script>
-  <script type="module" src="degree-plan.js?v=20261130-5"></script>
+  <script type="module" src="degree-plan.js?v=20261130-6"></script>
   <script src="i18n.js"></script>
   <script>
     const STORAGE_KEY = "study-tracker-online-state-v1";
@@ -2428,18 +2408,9 @@
       timerCompleteTask: document.querySelector("#timerCompleteTask"),
       timerNote: document.querySelector("#timerNote"),
       timerNoiseBtn: document.querySelector("#timerNoiseBtn"),
-      timerPrevMonthBtn: document.querySelector("#timerPrevMonthBtn"),
-      timerNextMonthBtn: document.querySelector("#timerNextMonthBtn"),
-      timerMonthTitle: document.querySelector("#timerMonthTitle"),
-      timerCalendarGrid: document.querySelector("#timerCalendarGrid"),
       addExamBtn: document.querySelector("#addExamBtn"),
       addReminderBtn: document.querySelector("#addReminderBtn"),
-      timerSelectedDateTitle: document.querySelector("#timerSelectedDateTitle"),
-      timerDaySummary: document.querySelector("#timerDaySummary"),
-      timerDayItems: document.querySelector("#timerDayItems"),
-      timerDayTimeline: document.querySelector("#timerDayTimeline"),
       addManualSessionBtn: document.querySelector("#addManualSessionBtn"),
-      timerCloseDayBtn: document.querySelector("#timerCloseDayBtn"),
       semesterName: document.querySelector("#semesterName"),
       stageKind: document.querySelector("#stageKind"),
       semesterAmount: document.querySelector("#semesterAmount"),
@@ -3007,12 +2978,14 @@
       els.degreePanel.hidden = activePanel !== "degree";
       document.body.classList.toggle("degree-mode", activePanel === "degree");
       els.degreePanelBtn.classList.toggle("active", activePanel === "degree");
+      if(activePanel!=="timer")document.getElementById("timerSchedule")?.replaceChildren();
       window.studyDegree?.render();
       localStorage.setItem("study-tracker-active-panel-v1", activePanel);
       document.body.classList.toggle("timer-mode", activePanel === "timer");
       els.systemPanelBtn.classList.toggle("active", activePanel === "system");
       els.timerPanelBtn.classList.toggle("active", activePanel === "timer");
       if (activePanel === "timer") renderTimer();
+      window.studyNavigation?.sync();
     }
 
     function formatDuration(ms) {
@@ -3531,6 +3504,7 @@
         state.timer.sessions.push(...nextSessions);
         if (selection.markTaskDone && selection.task){if(window.studyDegree)window.studyDegree.setStudyTaskDone(state,selection.task.id,true);else selection.task.done=true;}
         state.timer.selectedDate = dateKeyFromTime(parsedStartAt);
+        window.studyDegree?.selectTimerSchedule(state.timer.selectedDate,{view:"day"});
         state.timer.calendarMonth = state.timer.selectedDate.slice(0, 7);
         state.timer.dayOpen = true;
         commitTimer(session ? "手动学习时段已更新" : "手动学习时段已保存");
@@ -3657,6 +3631,7 @@
         else state.timer.calendarItems.push(nextItem);
         selectedCalendarItemId = nextItem.id;
         state.timer.selectedDate = nextItem.date;
+        window.studyDegree?.selectTimerSchedule(state.timer.selectedDate,{view:"day"});
         state.timer.calendarMonth = nextItem.date.slice(0, 7);
         state.timer.dayOpen = true;
         commitTimer(item ? (isExam ? "考试已更新" : "事项已更新") : (isExam ? "考试已添加" : "事项已添加"));
@@ -3820,209 +3795,7 @@
     }
 
     function renderTimerCalendar() {
-      const [year, month] = state.timer.calendarMonth.split("-").map(Number);
-      const first = new Date(year, month - 1, 1);
-      els.timerMonthTitle.textContent = first.toLocaleDateString(currentLocale(), { year: "numeric", month: "long" });
-      const startOffset = (first.getDay() + 6) % 7;
-      const gridStart = new Date(year, month - 1, 1 - startOffset);
-      const today = dateKeyFromTime();
-      const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
-      const cells = weekdays.map(day => `<div class="calendar-weekday">${t(day)}</div>`);
-      for (let index = 0; index < 42; index += 1) {
-        const date = new Date(gridStart);
-        date.setDate(gridStart.getDate() + index);
-        const key = dateKeyFromTime(date.getTime());
-        const outside = date.getMonth() !== month - 1;
-        const total = totalForDate(key);
-        const items = calendarItemsForDate(key);
-        const exams = items.filter(item => item.type === "exam");
-        const reminders = items.filter(item => item.type === "reminder");
-        const plans = items.filter(item=>item.type==="study");
-        const visibleExams = exams.slice(0, 2);
-        const examNames = visibleExams.map(item => {
-          const sizeClass = item.title.length > 18 ? "tiny" : item.title.length > 10 ? "compact" : "";
-          return `<button class="calendar-exam-name ${sizeClass} ${window.studyDegree?.calendarStatusClass?.(item)||'study-status-exam'}" type="button" data-action="select-calendar-item" data-item-id="${item.id}" data-date="${key}" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</button>`;
-        }).join("");
-        const moreExams = exams.length > visibleExams.length
-          ? `<button class="calendar-exam-name compact" type="button" data-action="select-timer-date" data-date="${key}" title="${escapeHtml(exams.slice(2).map(item => item.title).join("、"))}">+${exams.length - visibleExams.length}</button>`
-          : "";
-        const reminderDots = reminders.map(item => `
-          <button
-            class="reminder-dot study-status-date ${item.id === selectedCalendarItemId ? "selected" : ""}"
-            type="button"
-            data-action="select-calendar-item"
-            data-item-id="${item.id}"
-            data-date="${key}"
-            data-tooltip="${escapeHtml(item.title)}"
-            aria-label="${escapeHtml(item.title)}"
-          ></button>
-        `).join("");
-        cells.push(`
-          <div class="calendar-day ${outside ? "outside" : ""} ${key === today ? "today" : ""} ${key === state.timer.selectedDate ? "selected" : ""}">
-            <button class="calendar-day-main" type="button" data-action="select-timer-date" data-date="${key}" aria-label="${escapeHtml(formatDateLabel(key))}">
-              <span class="day-number">${date.getDate()}</span>
-              <span class="day-total">${total ? formatDurationShort(total) : ""}</span>
-            </button>
-            <div class="calendar-exams">${examNames}${moreExams}${plans.slice(0,2).map(item=>`<button class="calendar-exam-name calendar-plan-name ${window.studyDegree?.calendarStatusClass?.(item)||''}" style="${window.studyDegree?.calendarCourseStyle?.(item.course)||''}" type="button" data-action="select-calendar-item" data-item-id="${item.id}" data-date="${key}" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</button>`).join("")}${plans.length>2?`<button class="calendar-exam-name calendar-plan-name" type="button" data-action="select-timer-date" data-date="${key}">+${plans.length-2}</button>`:""}</div>
-            <div class="calendar-reminders">${reminderDots}</div>
-          </div>
-        `);
-      }
-      els.timerCalendarGrid.innerHTML = cells.join("");
-      document.getElementById("timerCalendarLegend").innerHTML = window.studyDegree?.renderCalendarLegend?.() || "";
-      document.getElementById("timerWeekPlanBtn").hidden = READ_ONLY_LINK;
-      document.getElementById("timerTaskWeeks").innerHTML = !READ_ONLY_LINK ? window.studyDegree?.renderMonthTaskWeeks?.(state,state.timer.calendarMonth) || "" : "";
-    }
-
-    function calendarItemDetailsHtml(item, includeActions = true) {
-      if(item.type==="study") return `<strong>${escapeHtml(item.title)}</strong>${window.studyDegree?.calendarStatusBadge?.(item)||""}<p>${escapeHtml(item.startTime?(item.startTime+" – "+(item.endTime||"")):t("全天事项"))}</p>
-        ${item.executionAvailable?`<label><input type="checkbox" data-action="execute-planned-session" ${item.executed?"checked":""}> ${t("已按计划执行")}</label>`:""}
-        ${item.taskId?`<label><input type="checkbox" data-action="complete-planned-task" ${item.done?"checked":""}> ${t("内容任务已完成")}</label>`:""}
-        <div class="actions">${item.canonical?`<button class="btn secondary" data-action="time-planned-task" type="button">${t("开始任务计时")}</button>`:""}
-        <button class="btn secondary" data-action="edit-plan-source" type="button">${t("编辑课程计划")}</button>
-        ${includeActions?`<button class="btn secondary" data-action="cancel-planned-session" type="button">${t("取消这个时段")}</button>${item.taskId?`<button class="btn secondary task-delete" data-action="delete-planned-task" type="button">${t("删除任务")}</button>`:""}`:""}</div>`;
-      const path = [item.semesterName, item.courseName].filter(Boolean).join(" / ");
-      const separator = currentLocale() === "en-US" ? ": " : "：";
-      const timeText = item.startTime
-        ? item.endTime
-          ? `${item.startTime} - ${item.endTime}`
-          : item.startTime
-        : t("全天事项");
-      return `
-        <strong>${escapeHtml(item.title)}</strong>
-        ${window.studyDegree?.calendarStatusBadge?.(item)||""}
-        <p>${t(item.type === "exam" ? "考试时间" : "事项时间")}${separator}${escapeHtml(timeText)}</p>
-        ${path ? `<p>${t("关联课程")}${separator}${escapeHtml(path)}</p>` : ""}
-        ${item.type === "exam" && item.location ? `<p>${t("考试地点")}${separator}${escapeHtml(item.location)}</p>` : ""}
-        ${item.type === "exam" && item.requirements ? `<p>${t("考试要求")}${separator}${escapeHtml(item.requirements)}</p>` : ""}
-        ${item.type === "reminder" && item.details ? `<p>${t("事项内容")}${separator}${escapeHtml(item.details)}</p>` : ""}
-        ${includeActions ? `
-          <div class="actions">
-            <button class="btn secondary" type="button" data-action="edit-calendar-item">${t(item.virtualPlanExam ? "查看／补充考试" : "编辑")}</button>
-            ${!item.virtualPlanExam?`<button class="btn icon" type="button" data-action="delete-calendar-item" title="${t("删除")}">×</button>`:""}
-          </div>
-        ` : ""}
-      `;
-    }
-
-    function renderTimerDay() {
-      els.timerPanel.querySelector(".timer-day").hidden = !state.timer.dayOpen;
-      if (!state.timer.dayOpen) return;
-      const dateKey = state.timer.selectedDate;
-      const sessions = sessionsForDate(dateKey);
-      const calendarItems = calendarItemsForDate(dateKey);
-      const timedItems = calendarItems.filter(item => item.startTime);
-      const allDayItems = calendarItems.filter(item => !item.startTime);
-      const total = totalForDate(dateKey);
-      els.timerSelectedDateTitle.textContent = formatDateLabel(dateKey);
-      els.timerDaySummary.textContent = `${t("总计")} ${formatDurationShort(total)}`;
-      els.timerDayItems.innerHTML = allDayItems.map(item => `
-        <article class="day-item-card ${item.type} ${window.studyDegree?.calendarStatusClass?.(item)||""} ${item.id === selectedCalendarItemId ? "selected" : ""}" style="${item.type==="study"?window.studyDegree?.calendarCourseStyle?.(item.course)||"":""}" data-calendar-item-id="${item.id}">
-          ${calendarItemDetailsHtml(item)}
-        </article>
-      `).join("");
-      const hourHeight = 58;
-      const range = getTimerDayRange(dateKey, sessions, timedItems);
-      const dayMinutes = range.endMinute - range.startMinute;
-      const timelineBottomBuffer = 128;
-      els.timerDayTimeline.style.height = `${(dayMinutes / 60) * hourHeight + timelineBottomBuffer}px`;
-      const parts = [];
-      for (let minute = range.startMinute; minute <= range.endMinute; minute += 60) {
-        const top = ((minute - range.startMinute) / 60) * hourHeight;
-        parts.push(`<div class="timeline-hour" style="top:${top}px"><span>${formatTimelineHour(minute)}</span></div>`);
-      }
-      sessions.forEach(session => {
-        const startMinutes = minuteWithinDate(session.startAt, dateKey);
-        const endMinutes = minuteWithinDate(session.endAt, dateKey, true);
-        const topMinutes = Math.max(0, startMinutes - range.startMinute);
-        const blockMinutes = Math.max(15, Math.min(dayMinutes - topMinutes, endMinutes - startMinutes || Math.round(session.durationMs / 60000)));
-        const top = (topMinutes / 60) * hourHeight;
-        const height = Math.max(94, (blockMinutes / 60) * hourHeight - 4);
-        const title = session.taskName || session.courseName || session.semesterName || t("未关联");
-        const path = [session.semesterName, session.courseName, session.categoryName].filter(Boolean).join(" / ");
-        const partLabel = session.partTotal > 1 ? `${session.partIndex}/${session.partTotal}` : "";
-        const segmentRanges = formatSegmentRanges(session);
-        parts.push(`
-          <article class="time-block study-status-record" style="top:${top}px;height:${height}px" data-session-id="${session.id}">
-            <strong>${partLabel ? `<span class="time-part">${escapeHtml(partLabel)}</span> ` : ""}${escapeHtml(title)} · ${formatDurationWithSeconds(session.durationMs)}${session.source === "manual" ? `<span class="record-source">${t("手动记录")}</span>` : ""}</strong>
-            <p>${formatClock(session.startAt)} - ${formatClock(session.endAt)}</p>
-            ${segmentRanges ? `<p>${t("学习段")}：${escapeHtml(segmentRanges)}</p>` : ""}
-            ${path ? `<p>${escapeHtml(path)}</p>` : ""}
-            ${session.markTaskDone ? `<p>${t("已同步标记任务完成")}</p>` : ""}
-            ${session.note ? `<p>${escapeHtml(session.note)}</p>` : ""}
-            <div class="actions">
-              <button class="btn secondary" type="button" data-action="edit-time-session">${t(session.source === "manual" ? "编辑记录" : "编辑备注")}</button>
-              <button class="btn icon" type="button" data-action="delete-time-session" title="${t("删除")}">×</button>
-            </div>
-          </article>
-        `);
-      });
-      timedItems.forEach(item => {
-        const startMinute = calendarItemMinute(item);
-        const endMinute = calendarItemMinute(item, true) ?? startMinute + 60;
-        const topMinutes = Math.max(0, startMinute - range.startMinute);
-        const blockMinutes = Math.max(30, endMinute - startMinute);
-        const top = (topMinutes / 60) * hourHeight;
-        const minHeight = item.type === "exam" ? 156 : 112;
-        const height = Math.max(minHeight, (blockMinutes / 60) * hourHeight - 4);
-        parts.push(`
-          <article class="time-block ${item.type}-block ${window.studyDegree?.calendarStatusClass?.(item)||""} ${item.id === selectedCalendarItemId ? "selected" : ""}" style="${item.type==="study"?window.studyDegree?.calendarCourseStyle?.(item.course)||"":""}top:${top}px;height:${height}px" data-calendar-item-id="${item.id}">
-            ${calendarItemDetailsHtml(item)}
-          </article>
-        `);
-      });
-      if (!sessions.length && !timedItems.length) {
-        parts.push(`<p class="empty" style="margin:18px 0 0 66px;">${t("这一天还没有学习时间记录。")}</p>`);
-      }
-      els.timerDayTimeline.innerHTML = parts.join("");
-      layoutOverlappingTimelineBlocks();
-    }
-
-    function calculateTimelineOverlapDepths(items, minimumOverlap = 36) {
-      const sortedItems = [...items].sort((a, b) => a.top - b.top || a.order - b.order);
-      const active = [];
-      const depths = new Map();
-      sortedItems.forEach(item => {
-        for (let index = active.length - 1; index >= 0; index -= 1) {
-          if (active[index].bottom - item.top < minimumOverlap) active.splice(index, 1);
-        }
-        const usedDepths = new Set(active.map(entry => depths.get(entry.id) || 0));
-        let depth = 0;
-        while (usedDepths.has(depth)) depth += 1;
-        depths.set(item.id, depth);
-        active.push(item);
-      });
-      return depths;
-    }
-
-    function layoutOverlappingTimelineBlocks() {
-      const blocks = [...els.timerDayTimeline.querySelectorAll(".time-block")];
-      const items = blocks.map((block, order) => ({
-        id: String(order),
-        order,
-        top: Number.parseFloat(block.style.top) || 0,
-        bottom: (Number.parseFloat(block.style.top) || 0) + (Number.parseFloat(block.style.height) || block.offsetHeight)
-      }));
-      const depths = calculateTimelineOverlapDepths(items);
-      blocks.forEach((block, order) => {
-        const depth = Math.min(depths.get(String(order)) || 0, 5);
-        block.style.setProperty("--overlap-offset", `${depth * 26}px`);
-        block.style.zIndex = String(depth + 1);
-      });
-    }
-
-    function bringTimelineBlockToFront(block) {
-      if (!block?.classList.contains("time-block")) return;
-      els.timerDayTimeline.querySelectorAll(".time-block.foreground").forEach(item => {
-        item.classList.remove("foreground");
-      });
-      block.classList.add("foreground");
-    }
-
-    function restoreTimelineBlockLayout() {
-      els.timerDayTimeline.querySelectorAll(".time-block.foreground").forEach(item => {
-        item.classList.remove("foreground");
-      });
+      window.studyDegree?.renderTimerSchedule(document.getElementById("timerSchedule"),state);
     }
 
     function renderTimer() {
@@ -4034,7 +3807,7 @@
       renderTimerFormOptions();
       updateTimerDisplay();
       renderTimerCalendar();
-      renderTimerDay();
+      window.studyNavigation?.sync();
       clearInterval(timerTick);
       if (state.timer.active) {
         timerTick = setInterval(updateTimerDisplay, 1000);
@@ -4991,6 +4764,7 @@
     }
 
     function openEditModal(title, fields, onSave) {
+      els.editForm.querySelectorAll(".dialog-footer .task-delete,.dialog-footer [data-record-extra]").forEach(node=>node.remove());
       editContext = onSave;
       els.modalTitle.textContent = t(title);
       els.modalBody.replaceChildren();
@@ -5158,6 +4932,7 @@
       }
       state.timer.sessions.push(...sessions);
       state.timer.selectedDate = dateKeyFromTime(sessions[0].startAt);
+      window.studyDegree?.selectTimerSchedule(state.timer.selectedDate,{view:"day"});
       state.timer.calendarMonth = state.timer.selectedDate.slice(0, 7);
       state.timer.dayOpen = true;
       state.timer.active = null;
@@ -5174,35 +4949,6 @@
       state.timer.active = null;
       closeRestModal();
       commitTimer("本次计时已取消");
-    }
-
-    function shiftTimerMonth(direction) {
-      const [year, month] = state.timer.calendarMonth.split("-").map(Number);
-      const next = new Date(year, month - 1 + direction, 1);
-      state.timer.calendarMonth = monthKeyFromDate(next);
-      renderTimer();
-    }
-
-    function selectTimerDate(dateKey, options = {}) {
-      if (!options.preserveCalendarItem) selectedCalendarItemId = "";
-      state.timer.selectedDate = dateKey;
-      state.timer.calendarMonth = dateKey.slice(0, 7);
-      state.timer.dayOpen = true;
-      saveState();
-      renderTimer();
-    }
-
-    function selectCalendarItem(itemId,dateKey=state.timer.selectedDate) {
-      const item = findCalendarItem(itemId,dateKey);
-      if (!item) return;
-      selectedCalendarItemId = item.id;
-      selectTimerDate(item.date, { preserveCalendarItem: true });
-    }
-
-    function closeTimerDay() {
-      state.timer.dayOpen = false;
-      saveState();
-      renderTimer();
     }
 
     function findTimeSession(sessionId) {
@@ -6029,8 +5775,6 @@
     els.timerPauseBtn.addEventListener("click", pauseTimer);
     els.timerFinishBtn.addEventListener("click", finishTimer);
     els.timerCancelBtn.addEventListener("click", cancelTimer);
-    els.timerPrevMonthBtn.addEventListener("click", () => shiftTimerMonth(-1));
-    els.timerNextMonthBtn.addEventListener("click", () => shiftTimerMonth(1));
     els.timerCountupModeBtn.addEventListener("click", () => setTimerMode("countup"));
     els.timerCountdownModeBtn.addEventListener("click", () => setTimerMode("countdown"));
     els.countdownMinutes.addEventListener("change", () => {
@@ -6041,7 +5785,6 @@
     els.addExamBtn.addEventListener("click", () => openCalendarItemModal("exam"));
     els.addReminderBtn.addEventListener("click", () => openCalendarItemModal("reminder"));
     els.addManualSessionBtn.addEventListener("click", () => openManualSessionModal());
-    els.timerCloseDayBtn.addEventListener("click", closeTimerDay);
     els.timerNoiseBtn.addEventListener("click", toggleTimerNoise);
     els.pauseExpiredCloseBtn.addEventListener("click", closePauseExpiredModal);
     els.pauseExpiredOkBtn.addEventListener("click", closePauseExpiredModal);
@@ -6174,54 +5917,6 @@
     });
     els.timerCompleteTask.addEventListener("change", syncTimerFormToActive);
     els.timerNote.addEventListener("input", syncTimerFormToActive);
-    document.getElementById("timerWeekPlanBtn").addEventListener("click",()=>{
-      const date=state.timer.selectedDate?.startsWith(state.timer.calendarMonth)?state.timer.selectedDate:state.timer.calendarMonth+"-01";
-      window.studyDegree?.openSchedule("",date);
-    });
-    document.getElementById("timerTaskWeeks").addEventListener("click",event=>{
-      const button=event.target.closest("[data-open-study-week]");if(button)window.studyDegree?.openSchedule("",button.dataset.openStudyWeek);
-    });
-    els.timerCalendarGrid.addEventListener("click", event => {
-      const itemButton = event.target.closest("[data-action='select-calendar-item']");
-      if (itemButton) {
-        selectCalendarItem(itemButton.dataset.itemId,itemButton.dataset.date);
-        return;
-      }
-      const button = event.target.closest("[data-action='select-timer-date']");
-      if (!button) return;
-      selectTimerDate(button.dataset.date);
-    });
-    els.timerDayTimeline.addEventListener("click", event => {
-      const block = event.target.closest(".time-block");
-      if (block) bringTimelineBlockToFront(block);
-      const action = event.target.closest("[data-action]")?.dataset.action;
-      if (!action) return;
-      const itemBlock = event.target.closest("[data-calendar-item-id]");
-      const calendarItem = itemBlock ? findCalendarItem(itemBlock.dataset.calendarItemId) : null;
-      if (calendarItem) {
-        if(calendarItem.virtualPlanExam){window.studyTrackerBridge.openDegreeCalendar(calendarItem.degreeCourseId,calendarItem.degreeExamId);return;}
-        if(calendarItem.type === "study"){handlePlanCalendarAction(action,calendarItem,event.target);return;}
-        if (action === "edit-calendar-item") openCalendarItemModal(calendarItem.type, calendarItem);
-        if (action === "delete-calendar-item") deleteCalendarItem(calendarItem);
-        return;
-      }
-      const session = block ? findTimeSession(block.dataset.sessionId) : null;
-      if (!session) return;
-      if (action === "edit-time-session") editTimeSession(session);
-      if (action === "delete-time-session") deleteTimeSession(session);
-    });
-    els.timerDayItems.addEventListener("click", event => {
-      const action = event.target.dataset.action;
-      if (!action) return;
-      const itemBlock = event.target.closest("[data-calendar-item-id]");
-      const calendarItem = itemBlock ? findCalendarItem(itemBlock.dataset.calendarItemId) : null;
-      if (!calendarItem) return;
-      if(calendarItem.virtualPlanExam){window.studyTrackerBridge.openDegreeCalendar(calendarItem.degreeCourseId,calendarItem.degreeExamId);return;}
-      if(calendarItem.type === "study"){handlePlanCalendarAction(action,calendarItem,event.target);return;}
-      if (action === "edit-calendar-item") openCalendarItemModal(calendarItem.type, calendarItem);
-      if (action === "delete-calendar-item") deleteCalendarItem(calendarItem);
-    });
-
     els.courses.addEventListener("input", event => {
       const action = event.target.dataset.action;
       const { semester, course, category, task } = findFromEvent(event.target);
@@ -6633,11 +6328,7 @@
       if (activePanel === "timer") renderTimer();
     });
 
-    document.addEventListener("click", event => {
-      if (event instanceof MouseEvent && event.button !== 0) return;
-      if (event.target.closest("#timerDayTimeline .time-block")) return;
-      restoreTimelineBlockLayout();
-    });
+
 
     els.templateList.addEventListener("click", event => {
       const actionTarget = event.target.closest("[data-action]");
@@ -6843,8 +6534,39 @@
         setActivePanel("system");render();
         requestAnimationFrame(()=>document.querySelector('[data-course-id="'+CSS.escape(courseId)+'"]')?.scrollIntoView({block:"start"}));
       },
+      getActivePanel:()=>activePanel,
+      setNavigationPanel:panel=>setActivePanel(panel),
+      syncTimerCalendarDate(date){
+        state.timer.selectedDate=date;state.timer.calendarMonth=date.slice(0,7);
+      },
+      editStudyRecord(id){
+        const session=findTimeSession(id);if(!session||READ_ONLY_LINK||window.studyCloud?.isReadOnly?.())return;
+        openEditModal("实际学习记录",[
+          {label:"课程",name:"recordCourse",value:session.courseName||"",required:false,readonly:true},
+          {label:"实际学习时长",name:"recordDuration",value:formatDurationWithSeconds(session.durationMs),required:false,readOnly:true},
+          {label:"学习段",name:"recordSegments",value:formatSegmentRanges(session)||formatClock(session.startAt)+" – "+formatClock(session.endAt),required:false,readOnly:true,multiline:true},
+          {label:"备注",name:"recordNote",value:session.note||"",required:false,multiline:true}
+        ],values=>{session.note=values.recordNote;commitTimer("学习时间备注已保存");});
+        for(const name of ["recordCourse","recordDuration","recordSegments"])els.editForm.elements[name].readOnly=true;
+        const footer=els.editForm.querySelector(".dialog-footer");
+        const edit=document.createElement("button");edit.type="button";edit.dataset.recordExtra="true";edit.className="btn secondary";edit.textContent=t("编辑");edit.onclick=()=>editTimeSession(session);footer.prepend(edit);
+        const remove=document.createElement("button");remove.type="button";remove.className="btn secondary task-delete";remove.textContent=t("删除");
+        remove.onclick=()=>{deleteTimeSession(session);closeEditModal();};footer.prepend(remove);
+      },
+      editCalendarEntry(entry){
+        if(READ_ONLY_LINK||window.studyCloud?.isReadOnly?.())return;
+        if(entry.sourceCalendarId){
+          const item=state.timer.calendarItems.find(i=>i.id===entry.sourceCalendarId);if(!item)return;
+          openCalendarItemModal(item.type,item);
+          const remove=document.createElement("button");remove.type="button";remove.className="btn secondary task-delete";remove.dataset.recordExtra="true";remove.textContent=t("删除");
+          remove.onclick=()=>{deleteCalendarItem(item);closeEditModal();};els.editForm.querySelector(".dialog-footer").prepend(remove);return;
+        }
+        if(entry.kind==="exam")this.openDegreeCalendar(entry.course.id,entry.examId);
+      },
       openStudyCalendar(date) {
+        window.studyDegree?.selectTimerSchedule(date,{view:"day"});
         state.timer.selectedDate=date;state.timer.calendarMonth=date.slice(0,7);state.timer.dayOpen=true;setActivePanel("timer");
+        requestAnimationFrame(()=>document.querySelector(".timer-unified-calendar")?.scrollIntoView({block:"start"}));
       },
       startPlannedTaskTimer(courseId,taskId) {
         if (READ_ONLY_LINK || window.studyCloud?.isReadOnly?.()) return;
