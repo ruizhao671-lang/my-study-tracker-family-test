@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Study Tracker</title>
   <link rel="stylesheet" href="degree-plan.css">
-  <link rel="stylesheet" href="study-plan.css?v=20261130-7">
+  <link rel="stylesheet" href="study-plan.css?v=20261130-8">
   <link rel="stylesheet" href="exam-hourglass.css">
   <style>
     :root {
@@ -2177,7 +2177,7 @@
         </article>
 
           <section class="timer-focus-plan" aria-label="计划完成情况">
-            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.7</small></div>
+            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.8</small></div>
             <div id="studyPlanReview"></div>
             <details class="legacy-focus-goals"><summary>每日时长目标（保留）</summary>
             <div class="timer-focus-grid">
@@ -2327,7 +2327,7 @@
 
   <script src="cloud-bootstrap.js"></script>
   <script type="module" src="api-sync.js"></script>
-  <script type="module" src="degree-plan.js?v=20261130-7"></script>
+  <script type="module" src="degree-plan.js?v=20261130-8"></script>
   <script src="i18n.js"></script>
   <script>
     const STORAGE_KEY = "study-tracker-online-state-v1";
@@ -4586,11 +4586,12 @@
     function stepHistory(direction) {
       const nextIndex = historyIndex + direction;
       if (nextIndex < 0 || nextIndex >= history.length) return;
-      const live=state,protect=historyKinds[direction<0?historyIndex:nextIndex]==="plan";
+      const live=state,changeKind=historyKinds[direction<0?historyIndex:nextIndex],shift=changeKind==="schedule-shift",protect=shift||changeKind==="plan";
       historyIndex = nextIndex;
       state = normalizeState(JSON.parse(history[historyIndex]));
       if(window.studyDegree?.preserveLiveHistory)state=window.studyDegree.preserveLiveHistory(state,live,{preserveProgress:protect});
       else state.timer=live.timer;
+      if(shift)window.studyDegree.preserveScheduleShiftNotes(state,live);
       window.studyDegree?.reconcileStudyWorkspace(state);
       saveState();
       render();
@@ -6476,6 +6477,13 @@
         window.studyDegree.removeCourseStudyTask(draft,courseId,taskId);
         window.studyDegree.recordCoursePlanChange(draft,courseId,before,"删除学习任务");
         state=normalizeState(draft);commit(undefined,true,"plan");
+      },
+      applyScheduleShift(courseId,input,token,options) {
+        if(READ_ONLY_LINK||window.studyCloud?.isReadOnly?.())throw new Error(t("只读模式无法修改。"));
+        try{
+          const result=window.studyDegree.applyScheduleShift(state,courseId,input,token,options);
+          state=normalizeState(result.state);commit("批量调整已保存",true,"schedule-shift");return {changed:result.changed};
+        }catch(error){throw new Error(t(error.message));}
       },
       applyWeeklyRule(courseId,input,rows){
         if(READ_ONLY_LINK||window.studyCloud?.isReadOnly?.())return;

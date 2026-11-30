@@ -1,3 +1,4 @@
+import {applyScheduleShift,preserveScheduleShiftNotes} from "./study-schedule-shift.js";
 import {createStudyNavigation} from "./study-navigation.js";
 import {progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName} from "./study-progress-view.js";
 import {renderStudyReview,updateStudyReviewTimer} from "./study-review.js";
@@ -1043,7 +1044,7 @@ panel.addEventListener("dragend", () => {
 
 let sharedTaskSnapshot=studyTaskIndex(bridge.getState());
 window.studyDegree = {
-  renderStudyReview,updateStudyReviewTimer,
+  renderStudyReview,updateStudyReviewTimer,applyScheduleShift,preserveScheduleShiftNotes,
   selectTimerSchedule(date,options={}){timerSchedule.select(options.courseId||"",date,options);timerScheduleInitialized=true;},
   renderTimerSchedule(container,state){
     if(!container)return;

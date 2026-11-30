@@ -1,6 +1,23 @@
 (() => {
   const LANGUAGE_KEY = "study-tracker-language-v1";
   const english = {
+    "请先收起批量调整，保存关联或完成状态的修改，再重新打开。": "Close the range controls, save your link or completion changes, and reopen the editor first.",
+    "批量调整安排": "Adjust sessions in bulk",
+    "批量调整已保存": "Range adjustment saved",
+    "只读模式无法修改。": "Changes are unavailable in read-only mode.",
+    "课程已变化，请重新打开。": "The course changed. Reopen the editor.",
+    "请选择一个关联任务、未完成且未执行的自由时段。": "Choose an uncompleted task's unexecuted flexible session.",
+    "请选择本任务或后面的结束任务。": "Choose this task or a later task as the end of the range.",
+    "请在上方填写新的日期和开始时间。": "Enter the new date and start time above.",
+    "请选择1至200段已有安排。": "Select between 1 and 200 existing sessions.",
+    "需要补充一个时段": "Add another session",
+    "此时段跨到午夜，请另选开始时间": "This crosses midnight. Choose another start time.",
+    "应排在上一项之后": "Place this after the previous item",
+    "新安排已经过去，请选择之后的时间": "This time is in the past. Choose a later time.",
+    "安排或任务已变化，请重新预览。": "Plans or tasks changed. Preview again.",
+    "请先补全或修正预览中的时间。": "Complete or correct the preview times first.",
+    "存在时间重叠，请先调整或明确确认这些重叠。": "Adjust or explicitly confirm the overlapping times.",
+    "安排时间没有变化。可收起批量调整，单独保存其他修改。": "The session times have not changed. Close the range controls to save other edits.",
     "计划完成情况": "Plan review",
     "学习日历": "Study calendar",
     "学习时间表": "Study timetable",

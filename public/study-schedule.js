@@ -1,3 +1,4 @@
+import {attachScheduleShift} from "./study-shift-editor.js";
 import {normalizeCalendarZoom,calendarElementScale,resizedCalendarZoom} from "./study-calendar-zoom.js";
 import {layoutCalendarBlocks} from "./study-calendar-layout.js";
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
@@ -5,7 +6,7 @@ import {openWeeklyPlanner} from "./study-batch-editor.js";
 import {scheduleDropTime,createScheduleDragFeedback} from "./study-drag-preview.js";
 import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
 import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.30.7";
+const SCHEDULE_VERSION="2026.11.30.8";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -288,7 +289,7 @@ function editWindow(task){
     const field=(label,key,value="",type="text",extra="")=>`<label>${esc(label)}<input class="input" name="${key}" type="${type}" value="${esc(value)}" ${extra}></label>`;
     const initial={title:entry?.title||plannedTask?.title||w("学习时段","Study session"),date:entry?.date||selectedDate,period:entry?.period||"",weekOf:entry?(entry.weekOf||""):(plannedTask?.weekOf||planWeek(selectedDate)),startTime:entry?.startTime||"",endTime:entry?.endTime||"",hours:entry?(isTask?entry.scheduleHours??entry.hours:entry.hours??(entry.startTime&&entry.endTime?studySessionHours(entry):null)):plannedTask?.hours??null,taskLink:entry?.taskSeriesKey?"series:"+entry.taskSeriesKey:entry?.taskId||plannedTask?.taskId||""};
     Object.assign(initial,preset);if(plannedTask&&!Object.hasOwn(preset,"hours"))initial.hours=plannedTask.remainingHours==null?null:plannedTask.remainingHours>0?Math.min(dropHours,plannedTask.remainingHours):dropHours;
-    let timerAfterSave=false,linkedTask=null,modeEdited=false,linkEdited=false;
+    let timerAfterSave=false,linkedTask=null,modeEdited=false,linkEdited=false,shiftEditor=null;
     const form=showDialog(entry?course.name+" · "+entry.title:w("添加学习时段","Add study session"),`<div class="session-editor-intro">${w("预计时间用于安排学习；执行勾选与内容任务的完成分别保存。任务关联可留空。","Plan time; execution and task completion are saved separately. Task linking is optional.")}</div>
       <div class="session-task-actions">${entry&&!entry.sourceTask?btn(w("取消这个时段，保留任务","Cancel this session, keep task"),"unschedule"):""}<div class="session-task-actions">${btn(w("编辑关联任务","Edit linked task"),"edit-task")}${btn(w("删除关联任务","Delete linked task"),"delete-linked-task")}</div></div>
       <label>${w("所属课程","Course")}<select class="input" name="courseId" ${entry?"disabled":""}>${courses.map(c=>`<option value="${esc(c.id)}" ${c.id===course.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
@@ -303,6 +304,7 @@ function editWindow(task){
       <div class="session-task-progress"><label class="plan-check"><input type="checkbox" name="done">${w("任务内容已完成","Task content completed")}</label>${btn(w("保存并开始计时","Save & start timer"),"task-timer")}</div>
       <details class="plan-row-details"><summary>${w("所属周和详细说明","Flexible week and details")}</summary>${field(w("所属周（日期待定时使用）","Week of (if date TBD)"),"weekOf",initial.weekOf,"date")}<label>${w("说明","Details")}<textarea class="input" name="detail" rows="3">${esc(entry?.detail||"")}</textarea></label></details>
       ${entry&&entry.taskId?btn(w("+ 为这个任务再安排一段","＋ Schedule another session for this task"),"add-task-session"):""}${entry?btn(w("编辑课程任务","Edit course tasks"),"edit-source"):""}`,data=>{
+        if(shiftEditor?.active){shiftEditor.save();return;}
         const hours=data.get("hours")===""?null:Number(data.get("hours"));if(hours!==null&&(!Number.isFinite(hours)||hours<0||hours>1000))throw new Error(w("请填写有效的预计小时。","Enter valid planned hours."));
         const values={date:data.get("date"),startTime:data.get("startTime"),endTime:data.get("endTime"),period:data.get("period"),hours,executed:data.has("executed"),weekOf:data.get("weekOf"),detail:data.get("detail")};
         if(!values.date)throw new Error(w("请选择这个时段的日期；尚未决定时，可取消并将任务留在待安排区。","Choose a date for this session, or cancel to leave the task unscheduled."));
@@ -355,6 +357,7 @@ function editWindow(task){
     form.querySelector('[data-schedule="task-timer"]').onclick=()=>{timerAfterSave=true;form.requestSubmit();};
     form.querySelector('[type="submit"]').onclick=()=>{timerAfterSave=false;};
     const sourceButton=form.querySelector('[data-schedule="edit-source"]');if(sourceButton)sourceButton.onclick=()=>window.studyDegree.openCourseStudyPlan(entry.course.id);
+    shiftEditor=attachScheduleShift(form,{bridge,course,entry});
   }
   const weekly=(courseId=filter,categoryId="",date=selectedDate,preset={})=>openWeeklyPlanner({bridge,showDialog,courseId,categoryId,date,preset});
   root.addEventListener("click",e=>{
