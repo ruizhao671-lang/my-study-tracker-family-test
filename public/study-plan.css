@@ -409,3 +409,9 @@ body.timer-mode .app{width:min(1480px,calc(100% - 36px))}
 
 .study-schedule.is-readonly .schedule-plan-list,.study-schedule.is-readonly [data-schedule="new-session"],.study-schedule.is-readonly [data-schedule="edit-course"],.study-schedule.is-readonly .schedule-execution,.study-schedule.is-readonly .schedule-delete-x,.study-schedule.is-readonly .schedule-drag-grip,.study-schedule.is-readonly .schedule-resize,.cloud-readonly #degreeDialog [type=submit]{display:none!important}
 .study-schedule.is-readonly .schedule-workspace{grid-template-columns:minmax(0,1fr)}
+
+.calendar-canvas{display:block;min-width:0;transform-origin:top left}
+.calendar-zoom-controls{display:inline-flex;align-items:center;gap:4px;border:1px solid #c8dcd2;border-radius:8px;padding:2px;background:white}
+.calendar-zoom-controls output{min-width:42px;text-align:center;font-size:.75rem;font-variant-numeric:tabular-nums;color:#315d50}
+.calendar-size-tools .calendar-zoom-controls .btn{padding:2px 7px;min-height:27px;min-width:28px;border:0;background:transparent}
+.calendar-size-tools .calendar-zoom-controls .btn:disabled{opacity:.35}

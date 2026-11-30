@@ -1,8 +1,9 @@
+import {calendarElementScale} from "./study-calendar-zoom.js";
 const PIXELS_PER_HOUR=56;
 const clock=minutes=>String(Math.floor(minutes/60)).padStart(2,"0")+":"+String(minutes%60).padStart(2,"0");
 // Preview and drop share this calculation; hover never writes study data.
-export function scheduleDropTime({startHour,pointerOffset,grabOffset=0,hours}){
-  const startMinute=Math.max(startHour*60,Math.min(1425,Math.round((startHour*60+(pointerOffset-grabOffset)*60/PIXELS_PER_HOUR)/15)*15));
+export function scheduleDropTime({startHour,pointerOffset,grabOffset=0,hours,scale=1}){
+  const startMinute=Math.max(startHour*60,Math.min(1425,Math.round((startHour*60+(pointerOffset-grabOffset)*60/(PIXELS_PER_HOUR*(scale>0?scale:1)))/15)*15));
   const duration=Math.round(hours*60),endMinute=startMinute+duration;
   return {startMinute,endMinute,startTime:clock(startMinute),endTime:endMinute<1440?clock(endMinute):"",
     endLabel:endMinute<=1440?clock(endMinute):clock(endMinute%1440),crossesMidnight:endMinute>1440,
@@ -38,7 +39,7 @@ export function createScheduleDragFeedback(root){
     get grabOffset(){return grabOffset;},
     start(event,element,{hours=0,keepGrabOffset=false}={}){
       finish();source=element;
-      if(keepGrabOffset&&source)grabOffset=Math.max(0,Math.min(hours*PIXELS_PER_HOUR,event.clientY-source.getBoundingClientRect().top));
+      if(keepGrabOffset&&source)grabOffset=Math.max(0,Math.min(hours*PIXELS_PER_HOUR*calendarElementScale(source),event.clientY-source.getBoundingClientRect().top));
       source?.classList.add("is-drag-source");
       // A transparent native drag image leaves the exact calendar preview visible.
       ghost=document.createElement("canvas");ghost.width=1;ghost.height=1;ghost.className="schedule-native-drag-image";document.body.appendChild(ghost);event.dataTransfer.setDragImage(ghost,0,0);

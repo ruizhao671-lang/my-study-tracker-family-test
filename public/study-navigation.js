@@ -18,7 +18,7 @@ export function createStudyNavigation({read,apply,window:win=window}){
     if(!saved?.route)return;
     const token=++pending;clearTimeout(scrollSave);restoring=true;current=saved.route;
     try{
-      apply(saved.route);
+      apply(saved.route);current=read()||saved.route;win.history.replaceState(payload(current,saved.scroll||{x:0,y:0}),"");
       await new Promise(resolve=>win.requestAnimationFrame(()=>win.requestAnimationFrame(resolve)));
       if(token!==pending)return;
       scroll=saved.scroll||{x:0,y:0};win.scrollTo(scroll.x,scroll.y);

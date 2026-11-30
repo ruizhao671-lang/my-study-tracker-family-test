@@ -32,7 +32,7 @@ try{
  await timerExam.locator('.schedule-event-open').click();await page.locator("#editModal.open").waitFor();await page.locator("#cancelEditBtn").click();
  assert.equal((await get()).timer.calendarItems.length,1);
  await page.evaluate(()=>studyDegree.openSchedule("","2026-11-25"));
- await page.locator("#degreePanel .study-schedule").waitFor();
+ await page.locator("#timerSchedule .study-schedule").waitFor();
  assert.equal(await scheduleFilterValue(page),"");
  assert.equal(await page.locator(".schedule-event.study").count(),1);
  assert.equal(await page.locator(".schedule-event.class").count(),1);
@@ -98,7 +98,7 @@ try{
  await page.locator('#degreeDialog button[type="submit"]').click();
  assert.equal((await get()).degreePlan.modules[0].courses[0].planEvents[0].hours,3);
  await page.screenshot({path:process.env.TEMP+"/studytracker-calendar-hub-week.png",fullPage:true});
- await page.locator('[data-schedule="timer-calendar"]').click();await page.locator("#timerPanel:not([hidden])").waitFor();
+ assert.equal(await page.locator('[data-schedule="timer-calendar"]').count(),0,"The timetable is already in the timer panel");await page.locator("#timerPanel:not([hidden])").waitFor();
  await page.evaluate(()=>studyTrackerBridge.openStudyCalendar("2026-11-26"));
  assert.ok((await page.locator('[data-entry="plan-event:slot:2026-11-26"] .calendar-clock').innerText()).includes("21:00"));
  const state=await get();assert.equal(state.timer.calendarItems.length,1);assert.equal(state.timer.sessions.length,1);

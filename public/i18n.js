@@ -3,6 +3,7 @@
   const english = {
     "计划完成情况": "Plan review",
     "学习日历": "Study calendar",
+    "学习时间表": "Study timetable",
     "+ 补记实际学习": "+ Log actual study",
     "数据更改历史": "Data change history",
     "撤销任务与计划更改，保留实际计时；页面返回请用浏览器后退": "Undo task and plan changes; keep actual time. Use browser Back to return to a page",

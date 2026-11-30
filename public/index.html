@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Study Tracker</title>
   <link rel="stylesheet" href="degree-plan.css">
-  <link rel="stylesheet" href="study-plan.css?v=20261130-6">
+  <link rel="stylesheet" href="study-plan.css?v=20261130-7">
   <link rel="stylesheet" href="exam-hourglass.css">
   <style>
     :root {
@@ -2177,7 +2177,7 @@
         </article>
 
           <section class="timer-focus-plan" aria-label="计划完成情况">
-            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.6</small></div>
+            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.7</small></div>
             <div id="studyPlanReview"></div>
             <details class="legacy-focus-goals"><summary>每日时长目标（保留）</summary>
             <div class="timer-focus-grid">
@@ -2205,8 +2205,8 @@
       </div>
 
 
-      <article class="timer-unified-calendar" aria-label="学习日历">
-        <header class="timer-calendar-toolbar"><h2>学习日历</h2><div class="actions">
+      <article class="timer-unified-calendar" aria-label="学习时间表">
+        <header class="timer-calendar-toolbar"><h2>学习时间表</h2><div class="actions">
           <button class="btn secondary" id="addManualSessionBtn" type="button">+ 补记实际学习</button>
           <button class="btn secondary" id="addExamBtn" type="button">+ 添加考试</button>
           <button class="btn secondary" id="addReminderBtn" type="button">+ 添加事项</button>
@@ -2327,7 +2327,7 @@
 
   <script src="cloud-bootstrap.js"></script>
   <script type="module" src="api-sync.js"></script>
-  <script type="module" src="degree-plan.js?v=20261130-6"></script>
+  <script type="module" src="degree-plan.js?v=20261130-7"></script>
   <script src="i18n.js"></script>
   <script>
     const STORAGE_KEY = "study-tracker-online-state-v1";
@@ -3803,10 +3803,10 @@
       els.timerDayStart.value = minutesToTime(state.timer.scheduleStartMinute ?? 6 * 60);
       els.timerDayEnd.value = minutesToTime(state.timer.scheduleEndMinute ?? 23 * 60);
       els.timerPauseLimit.value = state.timer.pauseLimitMinutes ?? 15;
+      renderTimerCalendar();
       renderFocusPlan();
       renderTimerFormOptions();
       updateTimerDisplay();
-      renderTimerCalendar();
       window.studyNavigation?.sync();
       clearInterval(timerTick);
       if (state.timer.active) {
@@ -6563,8 +6563,8 @@
         }
         if(entry.kind==="exam")this.openDegreeCalendar(entry.course.id,entry.examId);
       },
-      openStudyCalendar(date) {
-        window.studyDegree?.selectTimerSchedule(date,{view:"day"});
+      openStudyCalendar(date,options={}) {
+        window.studyDegree?.selectTimerSchedule(date,{view:"day",...options});
         state.timer.selectedDate=date;state.timer.calendarMonth=date.slice(0,7);state.timer.dayOpen=true;setActivePanel("timer");
         requestAnimationFrame(()=>document.querySelector(".timer-unified-calendar")?.scrollIntoView({block:"start"}));
       },

@@ -169,6 +169,7 @@ try{
   assert.ok(await page.locator(".schedule-flexible .schedule-event").count()>=36);
   console.log("PASS browser: long editor keeps close/save/cancel visible on desktop and mobile; closing discards drafts; Escape and Save & view timetable work");
   await page.setViewportSize({width:1440,height:900});
+  await page.locator("#degreePanelBtn").click();
   await page.locator('[data-degree="timeline"]').click();
   const savedCourse=page.locator('.degree-course[data-course="kc"]').first();
   assert.ok((await savedCourse.locator("[data-saved-plan-summary]").innerText()).includes("已保存"));

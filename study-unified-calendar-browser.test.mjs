@@ -69,18 +69,18 @@ try{
  await page.locator("#systemPanelBtn").click();
  await page.evaluate(()=>scrollTo(0,180));await page.waitForTimeout(230);const systemScroll=await page.evaluate(()=>scrollY);
  await page.evaluate(()=>studyDegree.openSchedule("A","2026-12-02",{view:"day"}));
- assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"degree");
+ assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"timer");
  await cal().locator(".schedule-scroll").evaluate(el=>{el.scrollTop=150;});await page.waitForTimeout(30);const plannerScroll=await cal().locator(".schedule-scroll").evaluate(el=>el.scrollTop);
  await page.evaluate(()=>studyTrackerBridge.openStudyCalendar("2026-12-04"));
  assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"timer");assert.equal(await cal().locator("[data-schedule-date]").inputValue(),"2026-12-04");
  const dataBeforeBack=source(await get());
- await back();assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"degree");assert.ok(Math.abs(await cal().locator(".schedule-scroll").evaluate(el=>el.scrollTop)-plannerScroll)<3,"Internal calendar scroll is restored");assert.equal(await cal().locator("[data-schedule-date]").inputValue(),"2026-12-02");assert.equal(await action("day").getAttribute("aria-pressed"),"true");assert.equal(await cal().locator("[data-schedule-filter]").getAttribute("data-selection"),'["A"]');
+ await back();assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"timer");assert.ok(Math.abs(await cal().locator(".schedule-scroll").evaluate(el=>el.scrollTop)-plannerScroll)<3,"Internal calendar scroll is restored");assert.equal(await cal().locator("[data-schedule-date]").inputValue(),"2026-12-02");assert.equal(await action("day").getAttribute("aria-pressed"),"true");assert.equal(await cal().locator("[data-schedule-filter]").getAttribute("data-selection"),'["A"]');
  await back();assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"system");assert.ok(Math.abs(await page.evaluate(()=>scrollY)-systemScroll)<3,"Back restores the prior page scroll position");
- await forward();assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"degree");
+ await forward();assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"timer");
  await forward();assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"timer");
  assert.equal(source(await get()),dataBeforeBack,"Back/Forward never undo task edits");
- // Reusing timer calendar keeps its own selection; planner changes do not overwrite it.
- await action("month").click();await page.locator("#degreePanelBtn").click();assert.equal(await action("day").getAttribute("aria-pressed"),"true");await page.locator("#timerPanelBtn").click();assert.equal(await action("month").getAttribute("aria-pressed"),"true");
+ // Former planner entry opens the same calendar with its current state.
+ await action("month").click();await page.locator("#degreePanelBtn").click();assert.equal(await page.locator("#degreePanel .study-schedule").count(),0);await page.locator('#degreePanel [data-degree="schedule"]').click();assert.equal(await action("month").getAttribute("aria-pressed"),"true");assert.equal(await page.locator(".study-schedule").count(),1);
  await page.evaluate(()=>studyTrackerBridge.openStudyCalendar("2026-11-30"));
  await mkdir("test-results",{recursive:true});
  await page.screenshot({path:"test-results/unified-calendar-desktop.png",fullPage:true});
