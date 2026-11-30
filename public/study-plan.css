@@ -37,8 +37,8 @@
 .schedule-workflow .btn{font-size:.8rem}
 .schedule-plan-list .schedule-flexible-grid{display:block}
 .task-shelf-course+.task-shelf-course{margin-top:18px}
-.task-shelf-course>h4{margin:2px 0 10px;padding-left:9px;border-left:4px solid var(--study-course-color,#36785f);font-size:.9rem;color:#315e4d;overflow-wrap:anywhere}
-.task-shelf-category>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px}
+.task-shelf-course>summary h4{margin:2px 0 10px;padding-left:9px;border-left:4px solid var(--study-course-color,#36785f);font-size:.9rem;color:#315e4d;overflow-wrap:anywhere}
+.task-shelf-category>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px}
 .task-shelf-category h5{font-size:.85rem;color:#3f6454;margin:0}
 .task-shelf-category small{color:#728478;font-size:.72rem;white-space:nowrap}
 .task-group-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -268,7 +268,7 @@ body.study-schedule-mode .app{width:min(1480px,calc(100% - 36px))}
 @media(max-width:1150px){.schedule-workspace{grid-template-columns:minmax(0,1fr)}.schedule-plan-list{display:block}.schedule-plan-list .schedule-flexible-grid{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.schedule-plan-list .plan-section-title{position:static}.task-brick-filters{grid-template-columns:minmax(0,1fr) 130px}}
 
 .weekly-category-button{font-size:.72rem!important;padding:5px 8px!important;min-height:30px;white-space:normal}
-.task-shelf-category>header{flex-wrap:wrap;cursor:grab}.task-shelf-category>header h5{flex:1;min-width:80px}
+.task-shelf-category>summary{flex-wrap:wrap;cursor:grab}.task-shelf-category>summary h5{flex:1;min-width:80px}
 .weekly-anchor-help{padding:16px;border:1px solid #d8be80;border-radius:12px;background:#fff8e8;margin-bottom:14px}.weekly-anchor-help p{font-size:.85rem;line-height:1.6;color:#766237}.weekly-anchor-help .btn{margin-top:10px;white-space:normal}
 .weekly-preview-heading{display:flex;flex-direction:column;gap:5px;padding:16px;background:#e9f5ef;border:1px solid #d1e4da;border-radius:12px;margin-bottom:12px}
 .weekly-preview-heading span{font-size:.85rem;color:#527361}
@@ -291,9 +291,19 @@ body.study-schedule-mode .app{width:min(1480px,calc(100% - 36px))}
 .schedule-delete-x:hover{background:#ffe6df;color:#8b291f}.schedule-event-open{padding-right:22px}.schedule-event{position:relative}
 .schedule-flexible .task-brick{padding:12px;gap:8px}.schedule-flexible .task-brick-actions{grid-template-columns:1.4fr 1fr 1fr}.schedule-flexible .task-brick-actions .btn{padding:7px;font-size:.78rem;min-height:36px}
 .schedule-flexible .task-brick-head{justify-content:space-between}.schedule-flexible .task-window-label{font-size:.75rem}
-.schedule-plan-list{padding:14px}.schedule-plan-list .task-shelf-course{padding:10px}.task-shelf-category>header{cursor:default}
+.schedule-plan-list{padding:14px}.schedule-plan-list .task-shelf-course{padding:10px}.task-shelf-category>summary{cursor:default}
 .schedule-month-entry-wrap{position:relative;min-width:0}.schedule-month-entry-wrap .schedule-month-entry{width:100%;padding-right:25px}
 .schedule-month-entry-wrap .schedule-delete-x{font-size:16px;width:20px;height:20px;top:2px;right:2px}
 
 .task-schedule-summary{display:block;margin-top:4px;padding:2px 0;border:0;background:none;color:#157c70;font:inherit;font-size:.82em;line-height:1.5;text-align:left;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
 .task-schedule-summary:hover{text-decoration:underline}.task-schedule-summary:focus-visible{outline:2px solid #328879;outline-offset:3px;border-radius:3px}
+
+.task-shelf-course>summary,.task-shelf-category>summary{list-style:none;cursor:pointer}
+.task-shelf-course>summary::-webkit-details-marker,.task-shelf-category>summary::-webkit-details-marker{display:none}
+.task-shelf-course>summary{display:flex;align-items:center;gap:8px;padding:3px 0 7px}
+.task-shelf-course>summary h4{flex:1;min-width:0;margin:0;font-size:.9rem;line-height:1.45}
+.task-shelf-course>summary>small{color:#728478;font-size:.72rem;white-space:nowrap}
+.shelf-chevron{display:inline-block;flex:none;width:12px;color:#5b7c6e;transition:transform 120ms ease}
+.task-shelf-course[open]>summary>.shelf-chevron,.task-shelf-category[open]>summary>.shelf-chevron{transform:rotate(90deg)}
+.task-shelf-course>summary:focus-visible,.task-shelf-category>summary:focus-visible{outline:2px solid #328879;outline-offset:3px;border-radius:4px}
+.task-shelf-course:not([open])>summary{padding-bottom:3px}

@@ -1064,6 +1064,7 @@ window.studyDegree = {
     selectStudySchedule(courseId,targetDate,options); view="schedule"; bridge.openDegreePlanner(); render();
     requestAnimationFrame(()=>{
       const task=options.taskId&&(panel.querySelector('[data-task-source-id="'+CSS.escape(options.taskId)+'"]')||panel.querySelector('[data-task-source="'+CSS.escape(options.taskId)+'"]'));
+      if(task)for(let parent=task.parentElement;parent;parent=parent.parentElement)if(parent.matches("details.task-shelf-course,details.task-shelf-category"))parent.open=true;
       (task||panel).scrollIntoView({block:task?"center":"start",inline:"center"});
     });
   },
