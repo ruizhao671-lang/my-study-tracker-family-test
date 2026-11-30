@@ -62,15 +62,26 @@ export function studyCalendarWeek(date,plan={}){
   if(!validPlanDate(date))return null;
   const start=planWeek(date),end=addPlanDays(start,6),thursday=new Date(addPlanDays(start,3)+"T12:00:00Z"),isoYear=thursday.getUTCFullYear();
   const isoWeek=1+Math.round((Date.parse(start)-Date.parse(planWeek(isoYear+"-01-04")))/604800000);
-  const term=plan.examSource==="tum-ei"?TUM_TERMS.find(t=>t.lectureStart<=end&&t.lectureEnd>=start):null;
-  const block=term?{start:term.lectureStart,end:term.lectureEnd,name:term.term}:plan.examSource==="tum-ei"?null:(plan.blocks||[]).find(b=>b.kind==="lecture"&&b.start<=end&&b.end>=start);
-  const holiday=term?.lectureBreaks?.some(b=>b.start<=end&&b.end>=start)===true;
-  return {start,end,isoYear,isoWeek,teachingWeek:block?1+Math.round((Date.parse(start)-Date.parse(planWeek(block.start)))/604800000):null,term:block?.name||"",holiday};
+  const term=plan.examSource==="tum-ei"?TUM_TERMS.find(t=>t.lectureStart<=date&&t.breakEnd>=date):null;
+  // Explicit time blocks take precedence; narrower overlapping blocks are more specific.
+  let block=(plan.blocks||[]).filter(b=>validPlanDate(b.start)&&validPlanDate(b.end)&&b.start<=date&&b.end>=date)
+    .sort((a,b)=>(Date.parse(a.end)-Date.parse(a.start))-(Date.parse(b.end)-Date.parse(b.start)))[0];
+  if(!block&&term)block=date<=term.lectureEnd?
+    {start:term.lectureStart,end:term.lectureEnd,name:term.term,kind:"lecture"}:
+    {start:addPlanDays(term.lectureEnd,1),end:term.breakEnd,name:term.term,kind:"break"};
+  const periodWeek=block?1+Math.round((Date.parse(start)-Date.parse(planWeek(block.start)))/604800000):null;
+  const holiday=block?.kind==="break"||term?.lectureBreaks?.some(b=>b.start<=end&&b.end>=start)===true;
+  return {start,end,isoYear,isoWeek,periodWeek,teachingWeek:block?.kind==="lecture"?periodWeek:null,
+    term:block?.name||"",periodKind:block?.kind||"",periodStart:block?.start||"",periodEnd:block?.end||"",holiday};
+}
+export function studyWeekNumber(week,english=false){
+  return week?.periodWeek?(english?"Week "+week.periodWeek:"第 "+week.periodWeek+" 周"):(english?"Week not set":"周次未设");
 }
 export function studyWeekLabel(date,plan={},english=false,{dates=true}={}){
   const week=studyCalendarWeek(date,plan);if(!week)return "";
-  return [week.teachingWeek?(english?"Calendar week ":"校历第 ")+week.teachingWeek+(english?"":" 周"):"",
-    "KW "+week.isoWeek+" · "+week.isoYear,dates?week.start+" — "+week.end:"",week.holiday?(english?"Includes lecture-free days":"本周含校历停课日"):""].filter(Boolean).join(" · ");
+  return [studyWeekNumber(week,english),"KW "+week.isoWeek+" · "+week.isoYear,
+    week.periodKind==="break"?(english?"Semester break":"假期"):"",
+    dates?week.start+" — "+week.end:"",week.holiday&&week.periodKind!=="break"?(english?"Includes lecture-free days":"本周含校历停课日"):""].filter(Boolean).join(" · ");
 }
 function validateFixedTasks(tasks,events){
   for(const task of tasks)if(task.schedulingMode==="fixed"&&!task.fixedTimePending&&!(task.date&&task.startTime)&&
@@ -568,7 +579,7 @@ export function studyMonthEntries(state,first,last){
 export function monthTaskWeeks(state,month,courseId="") {
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return [];
   const first=month+"-01",next=new Date(first+"T12:00:00Z");next.setUTCMonth(next.getUTCMonth()+1);
-  const last=addPlanDays(next.toISOString().slice(0,10),-1),tasks=studyTaskItems(state,first,last).filter(t=>!t.done&&(!courseId||t.course.id===courseId)),result=[];
+  const last=addPlanDays(next.toISOString().slice(0,10),-1),tasks=studyTaskItems(state,first,last).filter(t=>!t.done&&(Array.isArray(courseId)?courseId.includes(t.course.id):!courseId||t.course.id===courseId)),result=[];
   for(let start=planWeek(first);start<=last;start=addPlanDays(start,7)){
     const end=addPlanDays(start,6),matching=tasks.filter(t=>t.window.start?t.window.start<=end&&(!t.window.end||t.window.end>=start):
       t.window.end&&t.window.end>=start&&t.window.end<=end);

@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
@@ -30,7 +31,7 @@ try{
  assert.equal(await row("v8").locator(".task-name .task-schedule-summary").count(),0,"Schedule is separate from user detail");
  assert.ok((await label("held").innerText()).includes("时间待定"));assert.equal(await label("h8").count(),0,"Tasks without schedule metadata keep their original progress-only appearance");
  assert.equal(tasks(await state()).find(t=>t.id==="v8").detail,"02.11.2026","Original detail is not overwritten");
- await label("v8").click();assert.equal(await page.locator("[data-schedule-filter]").inputValue(),"kc");
+ await label("v8").click();assert.equal(await scheduleFilterValue(page),"kc");
  const card=()=>page.locator('.schedule-day-grid [data-task-source-id="v8"]');
  assert.equal(await card().count(),1);assert.ok((await card().getAttribute("class")).includes("is-focused"));
  await card().locator(".schedule-event-open").click();assert.ok((await page.locator("[data-linked-task-label]").innerText()).includes("Vorlesung · Week 8"));

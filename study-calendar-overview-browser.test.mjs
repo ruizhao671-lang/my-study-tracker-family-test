@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
@@ -40,7 +41,7 @@ try{
  await page.screenshot({path:process.env.TEMP+"/studytracker-calendar-hub-month.png",fullPage:true});
  await page.locator('#timerTaskWeeks [data-open-study-week="2026-11-23"]').click();
  await page.locator("#degreePanel .study-schedule").waitFor();
- assert.equal(await page.locator("[data-schedule-filter]").inputValue(),"");
+ assert.equal(await scheduleFilterValue(page),"");
  assert.equal(await page.locator(".schedule-event.study").count(),1);
  assert.equal(await page.locator(".schedule-event.class").count(),1);
  assert.equal(await page.locator(".schedule-event.exam").count(),1);
@@ -74,11 +75,11 @@ try{
  assert.equal(newSlot.date,"2026-11-29");assert.equal(newSlot.startTime,"","Month task drops never invent a clock time");
  await monthDay("2026-11-29").locator('[data-entry="plan-event:'+newSlot.id+':2026-11-29"]').click();
  await page.locator('[data-schedule="unschedule"]').click();
- await page.locator("[data-schedule-filter]").selectOption("c1");
+ await setScheduleFilter(page,"c1");
  assert.equal(await page.locator('.schedule-month-entry[data-scheduling-mode="fixed"]').count(),0);
  assert.equal(await page.locator(".schedule-month-actual").count(),0);
  assert.equal(await monthDay("2026-11-24").locator(".schedule-month-entry").count(),0);
- await page.locator("[data-schedule-filter]").selectOption("");
+ await setScheduleFilter(page,"");
  await page.locator("[data-schedule-date]").fill("2027-01-31");await page.locator("[data-schedule-date]").dispatchEvent("change");
  await page.locator('[data-schedule="next"]').click();assert.equal(await page.locator("[data-schedule-date]").inputValue(),"2027-02-28");
  assert.equal(await page.locator(".schedule-month-day:not(.is-outside)").count(),28);
@@ -112,12 +113,12 @@ try{
  assert.deepEqual(state.semesters[0].courses[0].categories[0].tasks.map(t=>t.id),["t1"]);
  await page.locator("#systemPanelBtn").click();
  await page.locator('.course[data-course-id="l1"] [data-action="open-linked-study-schedule"]').click();
- assert.equal(await page.locator("[data-schedule-filter]").inputValue(),"c1");
+ assert.equal(await scheduleFilterValue(page),"c1");
  assert.equal(await page.locator(".schedule-event.class").count(),0);
  assert.equal(await page.locator(".schedule-event.reminder").count(),0);
  await page.evaluate(()=>studyTrackerBridge.openStudyCalendar("2026-12-02"));
  await page.locator('#timerTaskWeeks [data-open-study-week="2026-12-01"]').click();
- assert.equal(await page.locator("[data-schedule-filter]").inputValue(),"");
+ assert.equal(await scheduleFilterValue(page),"");
  await page.locator('[data-schedule="timer-calendar"]').click();
  assert.equal((await get()).timer.calendarMonth,"2026-12","Leading cross-month weeks return to the chosen month");
  await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));

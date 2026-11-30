@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
 const url=process.env.STUDY_TRACKER_TEST_URL||"http://127.0.0.1:8096";
@@ -61,9 +62,9 @@ try{
  assert.ok((await page.locator('#degreeDialog [name="taskLink"] option:checked').innerText()).includes("Hausaufgabe · Übung 2"));
  assert.ok((await page.locator('#degreeDialog [data-linked-task-label]').innerText()).includes("Hausaufgabe · Übung 2"));
  await page.locator("#degreeDialog [data-dialog-close]").click();
- await page.locator("[data-schedule-filter]").selectOption("");
+ await setScheduleFilter(page,"");
  assert.equal(await page.locator(".schedule-event").filter({hasText:"Other time plan"}).count(),1);
- await page.locator("[data-schedule-filter]").selectOption("other");
+ await setScheduleFilter(page,"other");
  assert.equal(await page.locator(".schedule-event.exam").count(),0);
  await page.evaluate(()=>studyDegree.openSchedule("kc","2026-11-18"));
  await page.locator(".schedule-event.exam .schedule-event-open").click();

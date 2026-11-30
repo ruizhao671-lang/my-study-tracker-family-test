@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
@@ -24,7 +25,7 @@ try{
  await page.goto(url,{waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyDegree);await openAll();
  assert.equal(await page.locator("[data-task-bucket]").count(),0);assert.equal(await page.locator(".task-brick").count(),5);
  assert.equal(await brick("classTask").count(),0);assert.equal(await brick("done").count(),0);
- assert.equal(await page.locator('[data-schedule-filter] option').count(),3,"Unlinked progress course is available automatically");
+ assert.equal(await page.locator('[data-course-choice]').count(),2,"Unlinked progress course is available automatically");
  await brick("a").locator("[data-plan-task-time]").click();
  await page.locator('#degreeDialog [name="date"]').fill("2026-12-01");await page.locator('#degreeDialog [name="startTime"]').fill("19:00");await page.locator('#degreeDialog [name="endTime"]').fill("21:00");await save();
  assert.equal(await brick("a").count(),0,"A partially scheduled task leaves pending");
@@ -58,7 +59,7 @@ try{
  assert.deepEqual(await page.locator('[data-slot="date"]').evaluateAll(nodes=>nodes.map(n=>n.value)),["2026-12-02","2026-12-09","2026-12-16"]);
  await save();assert.equal(await brick("ha7").count(),0);assert.equal(await brick("ha8").count(),0);assert.equal(await brick("ha9").count(),0);
  const kc=(await get()).degreePlan.modules[0].courses[0];assert.equal(kc.planEvents.filter(e=>e.batchRuleId).length,3);
- await page.locator('[data-schedule-filter]').selectOption("progress-signal");assert.equal(await page.locator(".task-brick").count(),1);
+ await setScheduleFilter(page,"progress-signal");assert.equal(await page.locator(".task-brick").count(),1);
  await page.locator('[data-schedule="edit-course"]').click();assert.equal(await page.locator('#degreeDialog select[name="progressLink"]').count(),0);
  await page.locator('[data-plan-action="add-task"]').click();
  const newRow=page.locator("[data-task-row]").last();await newRow.locator('[data-field="title"]').fill("New chapter");await save();await page.keyboard.press("Escape");

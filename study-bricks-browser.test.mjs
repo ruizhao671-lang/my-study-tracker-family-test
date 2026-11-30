@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
 const url=process.env.STUDY_TRACKER_TEST_URL||"http://127.0.0.1:8096";
@@ -102,7 +103,7 @@ try{
  await page.evaluate(()=>studyDegree.openSchedule("demo","2026-11-23"));assert.equal(await brick("original").count(),0);state=await get();
  assert.equal(slots(state).length,3);assert.equal(allTasks(state).find(t=>t.id==="original").note,"Keep notes");
  assert.equal(allTasks(state).find(t=>t.id==="original").attachments[0].name,"keep.pdf");
- await page.locator('[data-schedule-filter]').selectOption("");assert.equal(await page.locator(".schedule-event").filter({hasText:"Other work"}).count(),1);
+ await setScheduleFilter(page,"");assert.equal(await page.locator(".schedule-event").filter({hasText:"Other work"}).count(),1);
  const colors=await page.locator(".schedule-day-grid .schedule-event,.schedule-all-day .schedule-event").evaluateAll(els=>[...new Set(els.map(el=>getComputedStyle(el).borderTopColor))]);
  assert.ok(colors.length>=2);
  const otherColor=await page.locator('.schedule-all-day [data-entry="plan-event:other-event:2026-11-24"]').evaluate(el=>getComputedStyle(el).getPropertyValue("--study-course-color"));

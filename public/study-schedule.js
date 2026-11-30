@@ -1,7 +1,8 @@
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
 import {openWeeklyPlanner} from "./study-batch-editor.js";
-import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.28.7";
+import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
+import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
+const SCHEDULE_VERSION="2026.11.30.1";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -53,7 +54,7 @@ export function calendarCourseStyle(course){
 function windowText(e){
   const range=e.window||studyTaskWindow(e),parts=[];
   if(range.teachingWeek)parts.push(w("课程第 "+range.teachingWeek+" 周","Course week "+range.teachingWeek));
-  if(range.calendar?.teachingWeek)parts.push(w("校历第 "+range.calendar.teachingWeek+" 周","Calendar week "+range.calendar.teachingWeek));
+  if(range.calendar)parts.push(studyWeekNumber(range.calendar,en()));
   if(range.calendar)parts.push("KW "+range.calendar.isoWeek+" · "+range.calendar.isoYear);
   if(range.start||range.end)parts.push([range.start||"…",range.end||"…"].join(" — "));
   return parts.join(" · ")||w("完成范围待定","Completion window TBD");
@@ -79,8 +80,8 @@ function renderTaskShelf(items){
     </article>`).join("")}</div></section>`).join("")}</section>`).join("")||`<div class="plan-empty">${w("没有待安排任务。已安排的任务在日历里，已完成的可到学习进度查看。","No unscheduled tasks. Find scheduled tasks on the calendar and completed tasks in learning progress.")}</div>`}</div></section>`;
 }
 
-let selectedDate=today(),filter="",mode="week",dragging="",dropHours=2,focusTaskId="";
-export function selectStudySchedule(courseId="",date="",{view="week",taskId=""}={}){filter=courseId;selectedDate=date||today();mode=["month","week","day"].includes(view)?view:"week";focusTaskId=taskId;}
+let selectedDate=today(),filter="",selectedCourses=null,coursePickerOpen=false,mode="week",dragging="",dropHours=2,focusTaskId="";
+export function selectStudySchedule(courseId="",date="",{view="week",taskId=""}={}){filter=courseId;selectedCourses=courseId?[courseId]:null;coursePickerOpen=false;selectedDate=date||today();mode=["month","week","day"].includes(view)?view:"week";focusTaskId=taskId;}
 export function planCalendarItems(state,date){
   courseColorIds=scheduleCourses(state).map(c=>c.id);
   return studyScheduleEntries(state,date,date).filter(e=>e.date===date).map(e=>{
@@ -92,16 +93,16 @@ export function planCalendarItems(state,date){
 
 function renderScheduleMonth(state,first,last,entries,sessions){
   const gridStart=planWeek(first),gridEnd=addPlanDays(planWeek(last),6),count=1+Math.round((Date.parse(gridEnd)-Date.parse(gridStart))/86400000);
-  const weeks=new Map(monthTaskWeeks(state,first.slice(0,7),filter).map(week=>[week.date,week.count]));
+  const weeks=new Map(monthTaskWeeks(state,first.slice(0,7),selectedCourses).map(week=>[week.date,week.count]));
   const localDate=time=>{const date=new Date(time);return [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");};
   const days=new Map();
   for(const entry of entries){if(!entry.date)continue;if(!days.has(entry.date))days.set(entry.date,[]);days.get(entry.date).push(entry);}
   for(const items of days.values())items.sort((a,b)=>(a.startTime||"").localeCompare(b.startTime||"")||a.title.localeCompare(b.title));
   const actual=new Map();for(const session of sessions){const date=localDate(session.startAt);actual.set(date,(actual.get(date)||0)+(Number(session.durationMs)||0)/3600000);}
-  let cells=`<div class="schedule-month-weekday month-kw-head">KW</div>`+Array.from({length:7},(_,i)=>`<div class="schedule-month-weekday">${esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{weekday:"short"}).format(new Date(addPlanDays("2026-11-23",i)+"T12:00:00")))}</div>`).join("");
+  let cells=`<div class="schedule-month-weekday month-kw-head">${w("周次","Week")}</div>`+Array.from({length:7},(_,i)=>`<div class="schedule-month-weekday">${esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{weekday:"short"}).format(new Date(addPlanDays("2026-11-23",i)+"T12:00:00")))}</div>`).join("");
   for(let i=0;i<count;i++){
     const date=addPlanDays(gridStart,i),outside=date<first||date>last;
-    if(i%7===0){const week=studyCalendarWeek(date,state.degreePlan);cells+=`<button class="schedule-month-week" type="button" data-month-week="${date}" title="${esc(studyWeekLabel(date,state.degreePlan,en()))}">${week.isoWeek}${week.isoYear!==Number(first.slice(0,4))?`<small>${week.isoYear}</small>`:""}${weeks.get(date)?`<small>${weeks.get(date)} ${w("任务","tasks")}</small>`:""}</button>`;}
+    if(i%7===0){const reference=Array.from({length:7},(_,n)=>addPlanDays(date,n)).find(d=>studyCalendarWeek(d,state.degreePlan).periodWeek)||date,week=studyCalendarWeek(reference,state.degreePlan);cells+=`<button class="schedule-month-week" type="button" data-month-week="${date}" title="${esc(studyWeekLabel(reference,state.degreePlan,en()))}"><b>KW ${week.isoWeek}</b><span data-period-week>${esc(studyWeekNumber(week,en()))}</span>${week.isoYear!==Number(first.slice(0,4))?`<small>${week.isoYear}</small>`:""}${weeks.get(date)?`<small>${weeks.get(date)} ${w("任务","tasks")}</small>`:""}</button>`;}
     const events=outside?[]:days.get(date)||[];
     cells+=`<div class="schedule-month-day ${outside?"is-outside":""} ${date===today()?"is-today":""}" data-month-date="${date}" ${outside?"":'data-drop-date="'+date+'"'}>
       <button type="button" class="schedule-month-date" data-day="${date}" aria-label="${date} · ${w("查看日视图","Open day view")}">${Number(date.slice(8))}</button>
@@ -109,16 +110,16 @@ function renderScheduleMonth(state,first,last,entries,sessions){
       ${events.length>3?`<button type="button" class="schedule-month-more" data-day="${date}">+${events.length-3} ${w("项，查看当天","more; open day")}</button>`:""}</div>
       ${actual.get(date)?`<button class="schedule-month-actual study-status-record" type="button" data-actual-date="${date}">${w("实际","Actual")} ${number(actual.get(date))} h</button>`:""}</div>`;
   }
-  return `<div class="schedule-month" aria-label="${w("学习时间表月视图","Monthly study timetable")}">${cells}</div><p class="schedule-month-help">${w("点击日期看具体时段；左侧 KW 旁是该周待完成任务数。没有日期的任务仍留在待安排区。","Click a date for time slots. The KW column shows incomplete tasks for each week. Undated tasks stay in the task shelf.")}</p>`;
+  return `<div class="schedule-month" aria-label="${w("学习时间表月视图","Monthly study timetable")}">${cells}</div><p class="schedule-month-help">${w("点击日期看具体时段。KW 旁的第几周按所在时间区间计算，上课期间和假期分别计数；任务数只统计所选课程。","Click a date for time slots. Week numbers follow the current study period or break; task counts use the selected courses.")}</p>`;
 }
 
 export function renderStudySchedule(state){
   const courses=scheduleCourses(state);courseColorIds=courses.map(c=>c.id);
-  if(filter&&!courses.some(c=>c.id===filter))filter="";
+  selectedCourses=normalizeScheduleSelection(state,selectedCourses);filter=selectedCourses?.length===1?selectedCourses[0]:"";
   const {first,last,dates}=studySchedulePeriod(selectedDate,mode);
-  const entries=(mode==="month"?studyMonthEntries(state,first,last):studyCalendarEntries(state,first,last)).filter(e=>!filter||e.course.id===filter),allTasks=studyTaskItems(state,first,last).filter(e=>!filter||e.course.id===filter),plans=entries.filter(canExecute),weekPlans=plans.filter(e=>e.date||e.weekOf);
+  const entries=(mode==="month"?studyMonthEntries(state,first,last):studyCalendarEntries(state,first,last)).filter(e=>matchesScheduleCourses(selectedCourses,e.course.id)),allTasks=studyTaskItems(state,first,last).filter(e=>matchesScheduleCourses(selectedCourses,e.course.id)),plans=entries.filter(canExecute),weekPlans=plans.filter(e=>e.date||e.weekOf);
   const localDate=time=>{const d=new Date(time);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
-  const sessions=(state.timer?.sessions||[]).filter(s=>localDate(s.startAt)>=first&&localDate(s.startAt)<=last&&(!filter||courses.some(c=>c.courseId===s.courseId&&c.id===filter)));
+  const sessions=(state.timer?.sessions||[]).filter(s=>localDate(s.startAt)>=first&&localDate(s.startAt)<=last&&(selectedCourses===null||courses.some(c=>c.courseId===s.courseId&&matchesScheduleCourses(selectedCourses,c.id))));
   const timed=entries.filter(e=>e.date&&e.startTime);
   const begin=Math.min(8,...timed.map(e=>Math.floor(minutes(e.startTime)/60)),...sessions.map(s=>new Date(s.startAt).getHours()));
   const end=Math.min(24,Math.max(20,...timed.map(e=>Math.ceil((e.endTime?minutes(e.endTime):minutes(e.startTime)+Math.max(.5,studySessionHours(e)||.5)*60)/60)),...sessions.map(s=>new Date(s.endAt).getHours()+1))),height=(end-begin)*56;
@@ -129,7 +130,7 @@ export function renderStudySchedule(state){
       ${e.kind==="task"&&!e.date?`<button class="btn secondary" type="button" data-plan-task-time>${w("安排学习时段","Plan a study session")}</button>`:""}</article>`;
   }
   return `<section class="study-schedule ${mode==="month"?"is-month-view":""}"><header class="schedule-controls"><div>${btn("‹","prev")}${btn(w("今天","Today"),"today")}${btn("›","next")}</div><div class="schedule-week-heading"><strong>${mode==="month"?esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{year:"numeric",month:"long"}).format(new Date(first+"T12:00:00"))):first+" — "+last}</strong><small data-calendar-week>${mode==="month"?w("点击日期查看具体时段","Click a date for time slots"):esc(studyWeekLabel(selectedDate,state.degreePlan,en(),{dates:false}))}</small></div><div class="schedule-view-switch">${[["month",w("月视图","Month")],["week",w("周视图","Week")],["day",w("日视图","Day")]].map(([value,label])=>`<button class="btn secondary" type="button" data-schedule="${value}" aria-pressed="${mode===value}">${label}</button>`).join("")}</div>
-    <label>${w("课程","Course")}<select class="input" data-schedule-filter><option value="">${w("全部课程","All courses")}</option>${courses.map(c=>`<option value="${esc(c.id)}" ${filter===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
+    ${renderScheduleCourseFilter(state,selectedCourses,coursePickerOpen)}
     <label>${w("跳到日期","Go to date")}<input class="input" type="date" data-schedule-date value="${selectedDate}"></label>${filter?btn(w("课程任务","Course tasks"),"edit-course"):""}${btn(w("+ 添加日历事项","＋ Add calendar event"),"new-session")}${btn(w("返回学习计时","Back to study timer"),"timer-calendar")}<small class="schedule-version" data-schedule-version title="${w("当前载入的时间表版本","Loaded timetable version")}">v${SCHEDULE_VERSION}</small></header>
     <div class="schedule-summary"><span>${mode==="month"?w("本月计划","Planned this month"):w("本周 / 当日计划","Planned this period")}<b>${number(weekPlans.reduce((n,e)=>n+studySessionHours(e),0))} h</b></span><span>${w("按计划执行","Plan execution")}<b>${weekPlans.filter(e=>e.executed).length} / ${weekPlans.length}</b></span><span>${w("实际学习计时","Actual study time")}<b>${number(sessions.reduce((n,s)=>n+s.durationMs/3600000,0))} h</b></span><span>${mode==="month"?w("本月未完成任务预计","This month’s incomplete task estimates"):w("本周未完成任务预计","This week’s incomplete task estimates")}<b>${number(allTasks.filter(e=>e.bucket==="current").reduce((n,e)=>n+(e.hours??0),0))} h</b></span></div>
     <p class="degree-help">${w("彩色块是计划，虚线块是实际计时。执行勾选、内容任务完成和实际计时分别保存。","Colored blocks are plans; dashed blocks are actual time. Execution, task completion and actual time are saved separately.")}</p>
@@ -151,6 +152,13 @@ export function renderStudySchedule(state){
 export function bindStudySchedule(panel,{bridge,showDialog,render}){
   const root=panel.querySelector(".study-schedule");if(!root)return;
   const state=bridge.getState(),courses=scheduleCourses(state);
+  bindScheduleCourseFilter(root,state,selectedCourses,{toggle:open=>{coursePickerOpen=open;},change:(next,{scroll,focus,query})=>{
+    selectedCourses=next;focusTaskId="";coursePickerOpen=true;render();
+    const picker=panel.querySelector("[data-schedule-filter]"),menu=picker.querySelector("[data-course-filter-menu]");menu.scrollTop=scroll;
+    const search=picker.querySelector("[data-course-filter-search]");search.value=query||"";search.dispatchEvent(new Event("input",{bubbles:true}));
+    const attr=focus.kind==="course"?"data-course-choice":focus.kind==="group"?"data-course-group-choice":"data-course-filter-"+focus.kind;
+    [...picker.querySelectorAll("["+attr+"]")].find(el=>!focus.id||el.value===focus.id)?.focus({preventScroll:true});
+  }});
   const {first,last}=studySchedulePeriod(selectedDate,mode);
   const items=studyTaskItems(state,first,last);
   const entries=mode==="month"?studyMonthEntries(state,first,last):studyCalendarEntries(state,first,last),find=id=>entries.find(e=>e.id===id)||items.find(e=>e.id===id)||studyScheduleEntries(state,"0001-01-01","9999-12-31").find(e=>e.id===id);
@@ -304,7 +312,6 @@ function editWindow(task){
     if(e.target.matches("[data-task-done]")){const task=items.find(t=>t.taskId===e.target.closest("[data-task-source]").dataset.taskSource);bridge.setPlannedTaskDone(task.course.id,task.taskId,e.target.checked);return;}
     if(e.target.matches("[data-drop-hours]")){const value=Number(e.target.value);if(value>=.25&&value<=12)dropHours=value;else e.target.value=dropHours;return;}
     if(e.target.matches("[data-schedule-execute]")){const entry=find(e.target.closest("[data-entry]").dataset.entry);patch(entry,{executed:e.target.checked});return;}
-    if(e.target.matches("[data-schedule-filter]")){filter=e.target.value;focusTaskId="";render();}
     if(e.target.matches("[data-schedule-date]")&&e.target.value){selectedDate=e.target.value;render();}
   });
   root.addEventListener("dragstart",e=>{

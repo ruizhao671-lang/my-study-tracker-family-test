@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
@@ -24,9 +25,9 @@ try{
  await page.waitForFunction(()=>window.studyDegree?.openSchedule);
  await page.locator("#degreePanelBtn").click();
  await page.locator('#degreePanel [data-degree="schedule"]').click();
- await page.locator("[data-schedule-filter]").selectOption("kc");
- assert.equal(await page.locator("[data-schedule-version]").innerText(),"v2026.11.28.7");
- assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("校历第 7 周"));
+ await setScheduleFilter(page,"kc");
+ assert.equal(await page.locator("[data-schedule-version]").innerText(),"v2026.11.30.1");
+ assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("第 7 周"));
  assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("KW 48"));
 
  assert.equal(await brick("lecture7").count(),0);assert.equal(await brick("lecture8").count(),0);

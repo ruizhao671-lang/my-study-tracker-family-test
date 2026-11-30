@@ -1,3 +1,4 @@
+import {setScheduleFilter,scheduleFilterValue} from "./study-schedule-filter-test-helper.mjs";
 import assert from "node:assert/strict";
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
 const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
@@ -34,11 +35,11 @@ try{
  await page.locator('#degreeDialog [name="ruleId"]').selectOption(s.degreePlan.modules[0].courses[0].weeklyRules[0].id);
  assert.equal(await page.locator('#degreeDialog [name="untilWeek"]').inputValue(),"2027-01-18","Reusing saved settings preserves the end week");
  await page.keyboard.press("Escape");
- await page.locator("[data-schedule-filter]").selectOption("fixed");await open();
+ await setScheduleFilter(page,"fixed");await open();
  assert.equal(await page.locator('#degreeDialog [name="startTaskId"]').count(),0,"Fixed-only course gets a clear explanation instead of an empty picker");
  assert.ok((await page.locator("#degreeDialog").innerText()).includes("固定课程"));
- await save();assert.equal(await page.locator("[data-schedule-filter]").inputValue(),"fixed","The calendar shortcut stays on the requested course");
- await page.locator("[data-schedule-filter]").selectOption("kc");await open();
+ await save();assert.equal(await scheduleFilterValue(page),"fixed","The calendar shortcut stays on the requested course");
+ await setScheduleFilter(page,"kc");await open();
  // Simulate a task list changing while the dialog is open.
  await page.evaluate(()=>{studyTrackerBridge.getDegreeWorkspace().semesters[0].courses[0].categories.find(c=>c.id==="ha").tasks=[];});
  await page.locator('#degreeDialog [name="categoryId"]').dispatchEvent("change");

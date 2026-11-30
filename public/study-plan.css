@@ -65,10 +65,10 @@
 .study-schedule.is-month-view .schedule-workflow{display:none}
 @media(max-width:1150px){.study-schedule.is-month-view .schedule-plan-list{grid-row:2}.study-schedule.is-month-view .schedule-month-scroll{grid-row:1}}
 .schedule-view-switch{display:flex;gap:4px}.schedule-view-switch .btn[aria-pressed=true]{background:#157c70;color:#fff;border-color:#157c70}
-.schedule-month{display:grid;grid-template-columns:38px repeat(7,minmax(0,1fr));background:#fff}
+.schedule-month{display:grid;grid-template-columns:78px repeat(7,minmax(0,1fr));background:#fff}
 .schedule-month-weekday{padding:12px 4px;text-align:center;font-weight:650;background:#f0f7f3;color:#355e50;border-bottom:1px solid #d3e3d9;font-size:.82rem}
 .schedule-month-week{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:12px 3px;border:0;border-right:1px solid #d8e5dd;border-bottom:1px solid #d8e5dd;background:#f5f9f6;color:#567566;font:inherit;font-size:.8rem;cursor:pointer;min-width:0}
-.schedule-month-week small{font-size:.62rem;line-height:1.4;overflow-wrap:anywhere}
+.schedule-month-week small{font-size:.62rem;line-height:1.4;overflow-wrap:anywhere}.schedule-month-week b{font-size:.8rem;white-space:nowrap}.schedule-month-week [data-period-week]{font-size:.72rem;white-space:nowrap}
 .schedule-month-day{position:relative;padding:7px;min-height:125px;min-width:0;box-sizing:border-box;border-right:1px solid #dce7e1;border-bottom:1px solid #dce7e1;cursor:pointer}
 .schedule-month-day.is-outside{background:#f6f8f6;color:#a0afa5}.schedule-month-day.is-today{background:#f1faf5;box-shadow:inset 0 0 0 1px #82bba4}
 .schedule-month-date{display:block;margin:0 0 6px;padding:3px 6px;min-width:28px;min-height:28px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-weight:650;font-size:.8rem;cursor:pointer}
@@ -79,7 +79,7 @@
 .schedule-month-more{font:inherit;font-size:.69rem;line-height:1.5;text-align:left;color:#417b62;background:none;border:0;padding:2px;cursor:pointer}
 .schedule-month-actual{display:block;font:inherit;font-size:.66rem;text-align:left;color:#536e68;border:1px dashed #80968c;background:#f6f9f7;border-radius:4px;margin-top:6px;padding:3px 5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .schedule-month-help{font-size:.76rem;line-height:1.6;color:#648173;margin:0;padding:12px 14px;background:#f8fbf9}
-@media(max-width:600px){.schedule-month{grid-template-columns:27px repeat(7,minmax(0,1fr))}.schedule-month-day{padding:3px;min-height:110px}.schedule-month-weekday{font-size:.65rem;padding:9px 0}.schedule-month-date{font-size:.7rem;margin-bottom:4px;padding:3px;min-width:25px;min-height:26px}.schedule-month-entry{font-size:.6rem;padding:3px 1px;border-left-width:2px}.schedule-month-week{font-size:.68rem;padding:9px 1px}.schedule-month-week small{font-size:.55rem}.schedule-month-actual{font-size:.55rem;padding:2px 1px}.schedule-month-more{font-size:.56rem}.schedule-month-help{font-size:.72rem;padding:10px}}
+@media(max-width:600px){.schedule-month{grid-template-columns:62px repeat(7,minmax(0,1fr))}.schedule-month-day{padding:3px;min-height:110px}.schedule-month-weekday{font-size:.65rem;padding:9px 0}.schedule-month-date{font-size:.7rem;margin-bottom:4px;padding:3px;min-width:25px;min-height:26px}.schedule-month-entry{font-size:.6rem;padding:3px 1px;border-left-width:2px}.schedule-month-week{font-size:.68rem;padding:9px 1px}.schedule-month-week small{font-size:.55rem}.schedule-month-week b{font-size:.65rem}.schedule-month-week [data-period-week]{font-size:.59rem}.schedule-month-actual{font-size:.55rem;padding:2px 1px}.schedule-month-more{font-size:.56rem}.schedule-month-help{font-size:.72rem;padding:10px}}
 
 /* Study plans share tasks with progress and display virtual recurring events. */
 .plan-edit-row{border:1px solid var(--border,#d4e2df);border-radius:12px;padding:14px;margin:10px 0;background:var(--surface,#fff)}
@@ -87,6 +87,20 @@
 .plan-edit-row textarea,.plan-import textarea{width:100%;box-sizing:border-box}.plan-error{color:#ae3341}
 .plan-preview{max-height:320px;overflow:auto;background:#edf7f3;border-radius:10px;padding:12px}.plan-preview:empty{display:none}
 .plan-import{margin:18px 0;padding:14px;background:#f2f7f6;border-radius:12px}
+.schedule-filter-field{display:grid;gap:5px;flex:0 1 380px;min-width:220px;max-width:100%}
+.schedule-course-filter{position:relative;min-width:0}.schedule-course-filter>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;box-sizing:border-box}
+.schedule-course-filter>summary::-webkit-details-marker{display:none}.schedule-course-filter>summary>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schedule-course-menu{position:absolute;z-index:30;left:0;top:calc(100% + 7px);box-sizing:border-box;width:min(560px,calc(100vw - 36px));max-height:min(620px,65vh);overflow:auto;border:1px solid #bcd6ce;border-radius:13px;background:#fff;padding:14px;box-shadow:0 10px 35px #244d4430}
+.schedule-course-tools{display:flex;gap:8px;margin-bottom:10px}.schedule-controls .schedule-course-menu label{max-width:none}
+.schedule-course-search{margin-bottom:12px;font-size:.85rem}.schedule-course-search .input{width:100%;box-sizing:border-box}
+.schedule-course-group{border:1px solid #d9e5e0;border-radius:9px;margin:9px 0;overflow:hidden}
+.schedule-course-menu .schedule-course-group-title,.schedule-course-menu .schedule-course-choice{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.schedule-course-group-title{padding:12px;background:#eef6f2;font-weight:650}.schedule-course-group-title small{display:block;font-weight:400;font-size:.74rem;color:#6b8178;margin-top:4px}
+.schedule-course-group input{width:17px;height:17px;flex:none;accent-color:#157c70;margin-top:2px}
+.schedule-course-choice{padding:10px 12px 10px 22px;font-size:.88rem;line-height:1.45;border-top:1px solid #edf2ef;overflow-wrap:anywhere}
+.schedule-course-choice:hover{background:#f5faf7}.schedule-course-choice[hidden],.schedule-course-group[hidden]{display:none}
+.schedule-course-filter-help{margin:12px 0 0;color:#627d72;font-size:.76rem;line-height:1.5}
+@media(max-width:600px){.schedule-filter-field{flex-basis:100%;min-width:0}.schedule-course-menu{padding:10px}.schedule-course-choice{padding-left:15px}}
 .study-schedule{margin-top:20px}.schedule-controls{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
 .schedule-controls label{display:grid;gap:5px;max-width:300px}.schedule-summary{display:flex;gap:22px;flex-wrap:wrap;padding:18px;background:#eaf5f1;border-radius:14px}
 .schedule-summary span{display:grid;gap:5px}.schedule-summary b{font-size:1.35rem;color:#126e64}
