@@ -63,7 +63,7 @@ export function previewScheduleShift(state,courseId,input,now=new Date()){
     if(!position||!validPlanDate(position.date)||!time(position.startTime)){row.missing=true;row.errors.push("需要补充一个时段");continue;}
     row.date=position.date;row.startTime=position.startTime;
     const endMinute=minute(row.startTime)+row.minutes;
-    if(endMinute>=1440){row.errors.push("此时段跨到午夜，请另选开始时间");row.endTime="";continue;}
+    if(endMinute>1440){row.errors.push("此时段跨到午夜，请另选开始时间");row.endTime="";continue;}
     row.endTime=clock(endMinute);cursor=stamp(row.date,row.endTime);
     if(index&&stamp(row.date,row.startTime)<stamp(rows[index-1].date||"",rows[index-1].endTime||""))row.errors.push("应排在上一项之后");
     if(new Date(stamp(row.date,row.startTime)).getTime()<now.getTime())row.errors.push("新安排已经过去，请选择之后的时间");
@@ -93,7 +93,7 @@ export function applyScheduleShift(state,courseId,input,expectedToken,{allowConf
   for(const row of preview.rows){
     if(!row.changed&&row.entryId!==input.entryId)continue;
     const metadata=row.entryId===input.entryId?Object.fromEntries(["title","detail","period"].filter(key=>Object.hasOwn(anchorPatch,key)).map(key=>[key,anchorPatch[key]])):{};
-    patchStudyScheduleEntry(draft,courseId,row.entryId,row.oldDate,{...metadata,date:row.date,startTime:row.startTime,endTime:row.endTime,hours:row.minutes/60,viaDrag:true});
+    patchStudyScheduleEntry(draft,courseId,row.entryId,row.oldDate,{...metadata,date:row.date,startTime:row.startTime,endTime:row.endTime==="24:00"?"":row.endTime,hours:row.minutes/60,viaDrag:true});
   }
   // The shared patcher normalizes course plans. Retain all original task content
   // and untouched event objects; this operation changes scheduling fields only.

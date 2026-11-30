@@ -89,4 +89,10 @@ const request=(extra={})=>({entryId:"plan-event:a:2026-12-01",endTaskId:"c",date
  const restored=preserveScheduleShiftNotes(structuredClone(state),updated);
  assert.equal(source(restored).categories[0].tasks[0].note,"Latest private note");assert.equal(source(restored).categories[0].tasks[0].attachments.length,2);assert.equal(source(restored).note,"Latest course note");assert.equal(restored.semesters[0].note,"Latest stage note");assert.equal(course(restored).planEvents[0].date,"2026-12-01");
 }
+{
+ const state=fixture({rules:false});Object.assign(course(state).planEvents[0],{startTime:"20:00",endTime:"",hours:4});
+ const input=request({endTaskId:"a",date:"2026-12-02",startTime:"20:00"}),p=previewScheduleShift(state,"A",input,now);
+ assert.equal(p.invalid,false);assert.equal(p.rows[0].endTime,"24:00");
+ const moved=applyScheduleShift(state,"A",input,p.token,{now}).state;assert.equal(course(moved).planEvents[0].endTime,"");assert.equal(course(moved).planEvents[0].hours,4);
+}
 console.log("PASS range adjustment: progress order not title, local forward/backward moves, saved slots/rules, missing tail, explicit conflict confirmation, stale protection, split/repeated sessions, protected completions/fixed/executed/actuals, unchanged notes and atomic history");
