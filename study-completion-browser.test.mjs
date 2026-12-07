@@ -1,0 +1,53 @@
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {fixture} from "./study-completion.test.mjs";
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
+const browser=await chromium.launch({executablePath:process.env.BROWSER_EXECUTABLE,headless:true});
+const page=await browser.newPage({viewport:{width:1500,height:1100},timezoneId:"Europe/Berlin"});page.setDefaultTimeout(12000);
+const errors=[];page.on("pageerror",e=>errors.push(e.message));
+const get=()=>page.evaluate(()=>studyTrackerBridge.getState());
+const tasks=s=>s.semesters[0].courses[0].categories[0].tasks,done=async id=>tasks(await get()).find(t=>t.id===id).done;
+const event=id=>page.locator('.schedule-event[data-entry="'+id+'"]'),dialog=()=>page.locator("#degreeDialog");
+const save=()=>dialog().locator('[type="submit"]').click();
+async function open(date,id){await page.evaluate(date=>studyDegree.openSchedule("A",date),date);await event(id).locator(".schedule-event-open").click();}
+try{
+ await page.clock.install({time:new Date("2026-12-07T08:30:00+01:00")});
+ await page.addInitScript(s=>{if(!localStorage.getItem("study-tracker-online-guest-v1"))localStorage.setItem("study-tracker-online-guest-v1",JSON.stringify(s));localStorage.setItem("study-tracker-language-v1","zh-CN");},fixture());
+ await page.goto(process.env.STUDY_TRACKER_TEST_URL||"http://127.0.0.1:8098",{waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyDegree?.migrateTaskCompletion);
+ const before=await get();assert.equal(before.taskCompletionVersion,1);assert.equal(await done("old"),true);assert.equal(await done("week1"),true);assert.equal(await done("week2"),false);
+ await open("2026-12-07","plan-event:old:2026-12-07");
+ assert.equal(await dialog().locator('[name="executed"]').count(),0,"There is no second execution checkbox");
+ assert.equal(await dialog().locator('[name="done"]').count(),1);assert.equal(await dialog().locator('[name="done"]').isChecked(),true);
+ await dialog().locator('[name="done"]').uncheck();await save();assert.equal(await done("old"),false);
+ assert.equal(await event("plan-event:old:2026-12-07").locator("[data-schedule-execute]").isChecked(),false);
+ await page.locator("#undoBtn").click();assert.equal(await done("old"),true);await page.locator("#redoBtn").click();assert.equal(await done("old"),false);
+ await open("2026-12-08","plan-event:part1:2026-12-08");await dialog().locator('[name="done"]').check();await save();assert.equal(await done("split"),true);
+ for(const id of ["plan-event:part1:2026-12-08","plan-event:part2:2026-12-10"])assert.equal(await event(id).locator("[data-schedule-execute]").isChecked(),true);
+ await page.evaluate(()=>studyTrackerBridge.openCourseProgress("raw"));
+ const progress=()=>page.locator('[data-task-id="split"] [data-action="toggle-task"]');assert.equal(await progress().isChecked(),true);
+ await progress().uncheck();await page.locator("#timerPanelBtn").click();assert.equal(await event("plan-event:part2:2026-12-10").locator("[data-schedule-execute]").isChecked(),false);
+ await open("2026-12-08","plan-event:part1:2026-12-08");await dialog().locator('[data-schedule="task-timer"]').click();
+ assert.equal((await get()).timer.active.taskId,"split");await page.clock.fastForward(61000);await page.locator("#timerFinishBtn").click();assert.equal(await done("split"),false,"Timing without confirmation does not complete a task");
+ await open("2026-12-08","plan-event:part1:2026-12-08");await dialog().locator('[data-schedule="task-timer"]').click();
+ await page.locator("#timerCompleteTask").check();await page.clock.fastForward(61000);await page.locator("#timerFinishBtn").click();assert.equal(await done("split"),true);
+ await page.evaluate(()=>studyDegree.openCourseStudyPlan("A"));await dialog().locator('[data-plan-action="pane-events"]').click();
+ const row=()=>dialog().locator('[data-event-row="part1"]');
+ await row().locator('[data-field="taskDone"]').uncheck();await dialog().locator('[data-plan-action="pane-tasks"]').click();
+ assert.equal(await dialog().locator('[data-task-row="split"] [data-task-quick-done]').isChecked(),false,"Plan task and event draft checks share a value");
+ await dialog().locator('[data-task-row="split"] [data-task-quick-done]').check();await dialog().locator('[data-plan-action="pane-events"]').click();
+ assert.equal(await row().locator('[data-field="taskDone"]').isChecked(),true);await save();assert.equal(await done("split"),true);await dialog().locator(".plan-save-success").waitFor();await dialog().locator("[data-dialog-close]").click();
+ await open("2026-12-09","plan-event:independent:2026-12-09");assert.equal(await dialog().locator('[name="done"]').isDisabled(),false);await dialog().locator('[name="done"]').check();await save();assert.equal(await done("old"),false);
+ await open("2026-12-14","plan-event:weekly:2026-12-14");await dialog().locator('[name="done"]').check();await save();assert.equal(await done("week2"),true);assert.equal(await done("week3"),false);
+ assert.equal((await get()).degreePlan.modules[0].courses[0].planEvents.filter(e=>e.id==="weekly").length,1,"Checking completion does not detach recurrence");
+ await page.setViewportSize({width:390,height:844});await open("2026-12-08","plan-event:part1:2026-12-08");
+ assert.equal(await dialog().locator('[name="done"]').count(),1);
+ await dialog().locator('[name="done"]').uncheck();await save();assert.equal(await done("split"),false);
+ await open("2026-12-08","plan-event:part1:2026-12-08");await dialog().locator('[name="done"]').check();await save();assert.equal(await done("split"),true);
+ await open("2026-12-08","plan-event:part1:2026-12-08");await dialog().locator('[name="done"]').scrollIntoViewIfNeeded();
+ await mkdir("test-results",{recursive:true});await dialog().screenshot({path:"test-results/unified-completion-mobile.png"});await dialog().locator("[data-dialog-close]").click();
+ await page.reload({waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyDegree?.migrateTaskCompletion);
+ const state=await get();assert.equal(await done("old"),false,"A saved uncheck survives reload and old execution flags");assert.equal(await done("split"),true);assert.equal(state.taskCompletionVersion,1);
+ for(const t of tasks(before)){const current=tasks(state).find(x=>x.id===t.id);for(const key of ["title","detail","note","attachments"])assert.deepEqual(current[key]??(key==="attachments"?[]:""),t[key]??(key==="attachments"?[]:""));}
+ assert.deepEqual(state.timer.sessions[0],before.timer.sessions[0]);assert.equal(state.timer.sessions.length,3);assert.deepEqual(errors,[]);
+ console.log("PASS completion UI: one checkbox, legacy ticks, bidirectional progress, split sessions, repeat weeks, timer choice, editor drafts, undo/redo, notes and actuals, mobile and reload");
+}catch(e){await mkdir("test-results",{recursive:true});await page.screenshot({path:"test-results/unified-completion-failure.png",fullPage:true});console.error(errors);throw e;}finally{await browser.close();}

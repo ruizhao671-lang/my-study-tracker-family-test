@@ -43,7 +43,7 @@ export function openPlanEditor({course,plan,semesters,received,showDialog,bridge
     <div class="plan-preview"></div>
     <section class="plan-draft-section" data-plan-pane="tasks"><div class="plan-section-title"><div><h3>${w("这门课的学习任务","Course study tasks")}</h3><p class="degree-help">${w("这些任务就是学习进度里的同一份任务。完成状态与实际计时共用，不会再建一份副本。","These are the same tasks used by learning progress and the timer.")}</p></div>${btn(w("添加学习任务","Add task"),"add-task")}</div>
       <label class="plan-search">${w("查找现有任务","Find an existing task")}<input class="input" type="search" data-task-search placeholder="${w("任务名或章节","Task or chapter")}"></label><details class="plan-existing-tasks" open><summary>${w("查看 / 修改现有任务","View / edit existing tasks")}</summary><div class="plan-tasks"></div></details></section>
-    <section class="plan-draft-section" data-plan-pane="events"><div class="plan-section-title"><div><h3>${w("学习时间安排","Time plans")}</h3><p class="degree-help">${w("例如周一晚上预留 2 小时。可关联一个内容任务，也可不关联；「已按计划执行」只记录这段安排的执行情况。","For example, reserve two hours on Monday evening. Linking a task is optional; execution is tracked separately.")}</p></div>${btn(w("添加时间安排","Add time plan"),"add-event")}</div><div class="plan-events"></div></section><section class="plan-draft-section" data-plan-pane="history"><h3>${w("计划历史版本","Plan history")}</h3><div class="plan-history"></div></section>`;
+    <section class="plan-draft-section" data-plan-pane="events"><div class="plan-section-title"><div><h3>${w("学习时间安排","Time plans")}</h3><p class="degree-help">${w("例如周一晚上预留 2 小时。关联任务后，完成状态与学习进度同步；独立安排也可单独勾选完成。","Reserve time, for example two hours on Monday evening. Linked tasks share completion with progress; independent plans have their own completion check.")}</p></div>${btn(w("添加时间安排","Add time plan"),"add-event")}</div><div class="plan-events"></div></section><section class="plan-draft-section" data-plan-pane="history"><h3>${w("计划历史版本","Plan history")}</h3><div class="plan-history"></div></section>`;
   const form=showDialog(course.name+" · "+w("学习计划","Study plan"),body,()=>save(),w("保存计划","Save plan"));
   const activeLink=form.elements.progressLink.value;
   const initialTarget=semesters.flatMap(stage=>stage.courses).find(target=>target.id===activeLink);
@@ -77,7 +77,7 @@ export function openPlanEditor({course,plan,semesters,received,showDialog,bridge
     if(["date","startTime","endTime","hours","weekOf","period"].includes(key))event.arrangementEdited=true;
   }event[key]=value;};
   for(const el of row.querySelectorAll("[data-field]")){
-    const key=el.dataset.field;if(["repeatUntil","weekdays","exceptDates","taskLink"].includes(key))continue;
+    const key=el.dataset.field;if(["repeatUntil","weekdays","exceptDates","taskLink","taskDone"].includes(key))continue;
     if(el.validity?.badInput)throw new Error(w("请检查日期、时间或小时的输入。","Check the date, time or hours."));
     if(key==="schedulingMode"&&!event.schedulingMode&&el.value===el.dataset.modeInitial)continue;
     assign(key,el.type==="checkbox"?el.checked:key==="hours"?readNumber(el):el.value);
@@ -88,6 +88,8 @@ export function openPlanEditor({course,plan,semesters,received,showDialog,bridge
     if(!link&&(event.taskId||event.taskSeriesKey))event.autoLinkDisabled=true;
     assign("taskId",link.startsWith("series:")?"":link);assign("taskSeriesKey",link.startsWith("series:")?link.slice(7):"");
   }
+  const completion=row.querySelector('[data-field="taskDone"]'),target=tasks.find(t=>t.id===event.taskId)||preview?.tasks.find(t=>t.id===event.taskId);
+  if(target&&completion&&String(completion.checked)!==completion.dataset.initialDone){target.done=completion.checked;target.doneEdited=true;}
   const until=row.querySelector('[data-field="repeatUntil"]').value;
   assign("repeat",until?{frequency:"weekly",until,weekdays:row.querySelector('[data-field="weekdays"]').value.split(/[,，\s]+/).filter(Boolean).map(Number),
     exceptDates:row.querySelector('[data-field="exceptDates"]').value.split(/[,，\s]+/).filter(Boolean)}:undefined);
@@ -146,7 +148,7 @@ export function openPlanEditor({course,plan,semesters,received,showDialog,bridge
       ${executable?linkedTask?`<p class="plan-fixed-note">${w("安排方式随关联任务：","Scheduling follows the linked task: ")}${modeFor(linkedTask)==="fixed"?w("固定时间","Fixed time"):w("自由安排","Flexible")} · ${w("可在「学习任务」中切换。","Change it under Study tasks.")}</p>`:modeChoice(eventSchedulingMode(e)):""}<div class="degree-fields">${field(w("日期（学习时段可待定）","Date (optional for study)"),"date",e.date,"date")}${field(w("时段备注，例如晚上","Period, e.g. evening"),"period",e.period)}
         ${field(w("开始时间（可选）","Start (optional)"),"startTime",e.startTime,"time")}${field(w("结束时间（可选）","End (optional)"),"endTime",e.endTime,"time")}</div>
       <label>${w("关联学习任务（可选）","Link a task (optional)")}<select class="input" data-field="taskLink">${taskLinks(selected)}</select></label>
-      ${executable&&e.repeat?`<p class="degree-help">${w("已按计划执行 "+(e.completedDates||[]).length+" 次；每次可在时间表单独勾选。",(e.completedDates||[]).length+" occurrences executed; check each in the timetable.")}</p>`:executable?`<label class="plan-check execution-check"><input type="checkbox" data-field="executed" ${e.executed?"checked":""}> ${w("这段安排已按计划执行","This time plan was executed")}</label>`:""}
+      ${linkedTask?`<label class="plan-check execution-check"><input type="checkbox" data-field="taskDone" data-initial-done="${linkedTask.done===true}" ${linkedTask.done?"checked":""}> ${w("完成（同步学习进度）","Done (syncs with progress)")}</label>`:executable&&e.repeat?`<p class="degree-help">${w("每次的完成状态可在日历勾选；关联任务会同步到学习进度。","Check each occurrence in the calendar; linked tasks sync with progress.")}</p>`:executable?`<label class="plan-check execution-check"><input type="checkbox" data-field="executed" ${e.executed?"checked":""}> ${w("完成","Done")}</label>`:""}
       <details class="plan-row-details"><summary>${w("重复、停课与详细说明","Recurrence, exceptions and details")}</summary><div class="degree-fields">
         ${field(w("所属周（日期待定时可选）","Flexible week"),"weekOf",e.weekOf,"date")}
         ${field(w("每周重复至（留空为一次）","Repeat weekly until"),"repeatUntil",e.repeat?.until,"date")}
@@ -283,7 +285,7 @@ function drawHistory(selected=""){
     setTimeout(()=>{
       const current=bridge.getDegreeWorkspace();const saved=findScheduleCourse(bridge.getState(),course.id);if(!saved)return;
       const count=courseStudyTasks(saved,current.semesters).length;
-      const success=showDialog(w("学习计划已保存","Study plan saved"),`<div class="plan-save-success"><strong>${esc(course.name)}</strong><p>${w("当前有 "+count+" 个学习任务、"+merged.events.length+" 项时间安排 / 重要日期。","Saved "+count+" tasks and "+merged.events.length+" time plans / dates.")}</p><p>${w("本次新增 "+additions.tasks+" 个任务、"+additions.events+" 项安排；匹配项已合并。","Added "+additions.tasks+" tasks and "+additions.events+" time plans; matches merged.")}</p><p class="degree-help">${w("学习任务的完成与时间安排的执行已分开，预计小时也不会变成实际计时。","Content completion, plan execution and recorded time are separate.")}</p>${btn(w("查看时间计划","Open timetable"),"schedule")} ${saved.courseId?btn(w("查看学习进度","Open learning progress"),"progress"):""}</div>`,()=>{},w("完成","Done"));
+      const success=showDialog(w("学习计划已保存","Study plan saved"),`<div class="plan-save-success"><strong>${esc(course.name)}</strong><p>${w("当前有 "+count+" 个学习任务、"+merged.events.length+" 项时间安排 / 重要日期。","Saved "+count+" tasks and "+merged.events.length+" time plans / dates.")}</p><p>${w("本次新增 "+additions.tasks+" 个任务、"+additions.events+" 项安排；匹配项已合并。","Added "+additions.tasks+" tasks and "+additions.events+" time plans; matches merged.")}</p><p class="degree-help">${w("完成状态与学习进度同步；预计小时不会变成实际计时。","Completion syncs with learning progress; estimates do not become actual time.")}</p>${btn(w("查看时间计划","Open timetable"),"schedule")} ${saved.courseId?btn(w("查看学习进度","Open learning progress"),"progress"):""}</div>`,()=>{},w("完成","Done"));
       success.querySelector('[data-plan-action="schedule"]').onclick=()=>{document.querySelector("#degreeDialog").close();window.studyDegree.openSchedule(course.id,readRange().start);};
       const progress=success.querySelector('[data-plan-action="progress"]');if(progress)progress.onclick=()=>{document.querySelector("#degreeDialog").close();bridge.openCourseProgress(saved.courseId);};
       success.querySelector("[data-close]").textContent=w("关闭","Close");
@@ -343,7 +345,7 @@ function drawHistory(selected=""){
     if(reviewTask && event.target.dataset.field==="done")preview.tasks.find(t=>t.id===reviewTask.dataset.reviewTask).doneEdited=true;
     if(reviewEvent && ["date","startTime","endTime","hours","period","weekOf"].includes(event.target.dataset.field))preview.events.find(e=>e.id===reviewEvent.dataset.reviewEvent).arrangementEdited=true;
     if(reviewEvent && event.target.dataset.field==="executed")preview.events.find(e=>e.id===reviewEvent.dataset.reviewEvent).executionEdited=true;
-    if(["type","repeatUntil","schedulingMode"].includes(event.target.dataset.field)){try{readRows();draw();}catch(error){showError(error.message);}return;}
+    if(["type","repeatUntil","schedulingMode","taskLink","taskDone"].includes(event.target.dataset.field)){try{readRows();draw();}catch(error){showError(error.message);}return;}
     if(event.target.matches("[data-include]")){disableReview(event.target.closest(".plan-review-row"),!event.target.checked);try{refreshPreviewSummary();}catch(error){showError(error.message);}return;}
     if(event.target.closest(".plan-review-row")){
       try{

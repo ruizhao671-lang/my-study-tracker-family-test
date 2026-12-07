@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Study Tracker</title>
   <link rel="stylesheet" href="degree-plan.css">
-  <link rel="stylesheet" href="study-plan.css?v=20261130-9">
+  <link rel="stylesheet" href="study-plan.css?v=20261207-1">
   <link rel="stylesheet" href="exam-hourglass.css">
   <style>
     :root {
@@ -2177,7 +2177,7 @@
         </article>
 
           <section class="timer-focus-plan" aria-label="计划完成情况">
-            <div class="review-header"><h3>计划完成情况</h3><small>v2026.11.30.9</small></div>
+            <div class="review-header"><h3>计划完成情况</h3><small>v2026.12.07.1</small></div>
             <div id="studyPlanReview"></div>
             <details class="legacy-focus-goals"><summary>每日时长目标（保留）</summary>
             <div class="timer-focus-grid">
@@ -2327,7 +2327,7 @@
 
   <script src="cloud-bootstrap.js"></script>
   <script type="module" src="api-sync.js"></script>
-  <script type="module" src="degree-plan.js?v=20261130-9"></script>
+  <script type="module" src="degree-plan.js?v=20261207-1"></script>
   <script src="i18n.js"></script>
   <script>
     const STORAGE_KEY = "study-tracker-online-state-v1";
@@ -2772,7 +2772,8 @@
           ? { degreePlan: savedState.degreePlan } : {}),
         onboardingSeeded: true,
         templateCatalogVersion: 3,
-        starterContentVersion: 2
+        starterContentVersion: 2,
+        taskCompletionVersion: Number(savedState?.taskCompletionVersion||0)
       };
     }
 
@@ -4589,6 +4590,7 @@
       const live=state,changeKind=historyKinds[direction<0?historyIndex:nextIndex],shift=changeKind==="schedule-shift",protect=shift||changeKind==="plan";
       historyIndex = nextIndex;
       state = normalizeState(JSON.parse(history[historyIndex]));
+      state.taskCompletionVersion=Math.max(state.taskCompletionVersion,live.taskCompletionVersion||0);
       if(window.studyDegree?.preserveLiveHistory)state=window.studyDegree.preserveLiveHistory(state,live,{preserveProgress:protect});
       else state.timer=live.timer;
       if(shift)window.studyDegree.preserveScheduleShiftNotes(state,live);
@@ -6468,7 +6470,7 @@
       }),
       repairStudySchedules(){
         if(READ_ONLY_LINK||window.studyCloud?.isReadOnly?.())return;
-        const draft=structuredClone(state),linked=window.studyDegree.ensureTaskLinks(draft),repaired=window.studyDegree.repairClassLinks(draft);if(!linked&&!repaired)return;
+        const draft=structuredClone(state),linked=window.studyDegree.ensureTaskLinks(draft),repaired=window.studyDegree.repairClassLinks(draft),completed=window.studyDegree.migrateTaskCompletion(draft);if(!linked&&!repaired&&!completed)return;
         state=normalizeState(draft);commit(undefined,true,"plan");
       },
       removeCourseStudyTask(courseId,taskId){
@@ -6508,7 +6510,8 @@
         const before=window.studyDegree.captureCoursePlan(draft,courseId);
         window.studyDegree.patchStudyScheduleEntry(draft,courseId,entryId,date,changes);
         window.studyDegree.recordCoursePlanChange(draft,courseId,before,"调整安排");
-        state=normalizeState(draft);commit(undefined,true,"plan");
+        const completionOnly=Object.keys(changes).every(key=>["taskDone","executed"].includes(key));
+        state=normalizeState(draft);commit(undefined,true,completionOnly?"progress":"plan");
       },
       createTaskStudySession(courseId,taskId,values) {
         if (READ_ONLY_LINK || window.studyCloud?.isReadOnly?.()) return;
@@ -6615,7 +6618,7 @@
       },
       replaceState(nextState, options = {}) {
         state = normalizeState(nextState);
-        if(!READ_ONLY_LINK&&!window.studyCloud?.isReadOnly?.()){window.studyDegree?.ensureTaskLinks(state);window.studyDegree?.repairClassLinks(state);}
+        if(!READ_ONLY_LINK&&!window.studyCloud?.isReadOnly?.()){window.studyDegree?.ensureTaskLinks(state);window.studyDegree?.repairClassLinks(state);window.studyDegree?.migrateTaskCompletion(state);}
         window.studyDegree?.resetTaskSync(state);
         history = [JSON.stringify(state)];
         historyIndex = 0;historyKinds=["baseline"];

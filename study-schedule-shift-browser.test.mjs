@@ -63,7 +63,7 @@ try{
  await mkdir("test-results",{recursive:true});await dialog().screenshot({path:"test-results/range-adjustment-mobile.png"});await save().click();state=await get();assert.equal(course(state).planEvents[3].date,"2026-12-07");assert.deepEqual(raw(state),raw(noRulesBefore));assert.deepEqual(state.timer.sessions,noRulesBefore.timer.sessions);
  // Protected sessions keep the same top-level entry and explain why batch adjustment is unavailable.
  const protectedBefore=core(await get());
- for(const [id,date,reason] of [["done","2026-12-08","已完成"],["fixed","2026-12-09","固定时段"],["executed","2026-12-10","已经执行"]]){
+ for(const [id,date,reason] of [["done","2026-12-08","已完成"],["fixed","2026-12-09","固定时段"],["executed","2026-12-10","已完成"]]){
   await page.evaluate(date=>studyDegree.openSchedule("A",date),date);
   await page.locator('.schedule-event[data-entry="plan-event:'+id+':'+date+'"] .schedule-event-open').click();
   const unavailable=dialog().locator("[data-shift-unavailable]");assert.equal(await unavailable.isVisible(),true);assert.equal(await section().count(),0);

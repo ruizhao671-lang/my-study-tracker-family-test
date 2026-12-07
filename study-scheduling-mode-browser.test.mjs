@@ -26,7 +26,7 @@ try{
  await page.locator("#degreePanelBtn").click();
  await page.locator('#degreePanel [data-degree="schedule"]').click();
  await setScheduleFilter(page,"kc");
- assert.equal(await page.locator("[data-schedule-version]").innerText(),"v2026.11.30.9");
+ assert.equal(await page.locator("[data-schedule-version]").innerText(),"v2026.12.07.1");
  assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("第 7 周"));
  assert.ok((await page.locator("[data-calendar-week]").innerText()).includes("KW 48"));
 
@@ -36,7 +36,7 @@ try{
  assert.equal(await fixed.getAttribute("draggable"),"true");
  assert.equal(await fixed.locator("[data-drag-entry],[data-resize-entry]").count(),0);
  await fixed.locator("[data-schedule-execute]").check();
- assert.equal(tasks(await get()).find(t=>t.id==="lecture7").done,false,"Execution remains separate from task completion");
+ assert.equal(tasks(await get()).find(t=>t.id==="lecture7").done,true,"Calendar completion updates the same progress task");
  await fixed.locator(".schedule-event-open").click();
  assert.equal(await page.locator('#degreeDialog [name="schedulingMode"]').inputValue(),"fixed");
  await page.locator('#degreeDialog [name="schedulingMode"]').selectOption("flexible");await save();
@@ -114,5 +114,5 @@ try{
  await page.locator(".schedule-controls").scrollIntoViewIfNeeded();
  await page.screenshot({path:process.env.TEMP+"/studytracker-fixed-flexible-week.png"});
  assert.deepEqual(errors,[]);
- console.log("PASS A/B scheduling UI: fixed classes absent from bricks and locked, completed execution separate, per-week A/B switching, scheduled B remains movable, fixed task requires time, same tasks/records/notes survive reload, official calendar weeks and ISO KW, mobile");
+ console.log("PASS A/B scheduling UI: fixed classes absent from bricks and locked, shared completion and separate actual time, per-week A/B switching, scheduled B remains movable, fixed task requires time, same tasks/records/notes survive reload, official calendar weeks and ISO KW, mobile");
 }finally{await browser.close();}

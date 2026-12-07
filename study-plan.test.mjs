@@ -105,7 +105,7 @@ applyCourseStudyPlan(executionState,executionCourse.id,{...executionImported,lin
 const evening=executionCourse.planEvents.find(e=>e.title==="Monday evening");
 patchStudyScheduleEntry(executionState,executionCourse.id,"plan-event:"+evening.id+":2026-11-23","2026-11-23",{executed:true});
 let content=courseStudyTasks(executionCourse,executionState.semesters)[0];
-assert.equal(content.done,false);assert.equal(content.hours,4);
+assert.equal(content.done,true);assert.equal(content.hours,4);
 assert.equal(executionState.timer.sessions.length,0);
 assert.equal(studySessionHours(executionCourse.planEvents.find(e=>e.id===evening.id)),2);
 assert.equal(studyScheduleEntries(executionState,"2026-11-23","2026-11-29").find(e=>e.id.includes(evening.id)).executed,true);
@@ -116,7 +116,7 @@ assert.deepEqual(executionCourse.planEvents.find(e=>e.id===recurring.id).complet
 assert.equal(studyScheduleEntries(executionState,"2026-11-30","2026-11-30").find(e=>e.id.includes(recurring.id)).executed,false);
 const repeatImport=mergeImportedPlan(courseStudyTasks(executionCourse,executionState.semesters),executionCourse.planEvents,parseCoursePlan(executionInput,executionCourse,executionPlan,range));
 applyCourseStudyPlan(executionState,executionCourse.id,{...repeatImport,link:executionCourse.courseId,range});
-assert.equal(executionCourse.planEvents.find(e=>e.id===evening.id).executed,true);
+assert.equal(courseStudyTasks(executionCourse,executionState.semesters)[0].done,true);
 assert.deepEqual(executionCourse.planEvents.find(e=>e.id===recurring.id).completedDates,["2026-11-23"]);
 patchStudyScheduleEntry(executionState,executionCourse.id,"plan-event:"+evening.id+":2026-11-23","2026-11-23",{hours:3,taskId:""});
 assert.equal(executionCourse.planEvents.find(e=>e.id===evening.id).taskId,"");
@@ -144,7 +144,7 @@ applyCourseStudyPlan(executionState,seriesCourse.id,{...legacyParsed,link:series
 const dated=courseStudyTasks(seriesCourse,executionState.semesters)[0];
 patchStudyScheduleEntry(executionState,seriesCourse.id,"plan-task:"+dated.id,"2026-11-23",{executed:true});
 const sameImport=mergeImportedPlan(courseStudyTasks(seriesCourse,executionState.semesters),[],parseCoursePlan(legacyInput,seriesCourse,executionPlan,range));
-assert.equal(sameImport.tasks[0].scheduleExecuted,true);
+assert.equal(sameImport.tasks[0].done,true);
 assert.equal(studySessionHours({...sameImport.tasks[0],kind:"task"}),2);
 assert.equal(sameImport.tasks[0].hours,4);
 console.log("PASS weekly task-to-session association and legacy scheduled-task execution retention");
@@ -154,10 +154,10 @@ assert.equal(studyEntryStatus({kind:"task",title:"Week 1",done:true},statusNow),
 assert.equal(studyEntryStatus({kind:"task",title:"Week 1",done:false},statusNow),"pending");
 assert.equal(studyEntryStatus({kind:"task",done:false,weekOf:"2026-11-09"},statusNow),"overdue");
 assert.equal(studyEntryStatus({kind:"task",done:false,weekOf:"2026-11-16"},statusNow),"pending");
-assert.equal(studyEntryStatus({kind:"event",type:"study",date:"2026-11-21",done:true,contentDone:true,executed:false},statusNow),"overdue");
+assert.equal(studyEntryStatus({kind:"event",type:"study",date:"2026-11-21",done:true,completionLinked:true,contentDone:true,executed:false},statusNow),"complete");
 assert.equal(studyEntryStatus({kind:"event",type:"study",date:"2026-11-23",done:true,executed:false},statusNow),"pending");
 assert.equal(studyEntryStatus({kind:"event",type:"class",date:"2026-11-21",executed:true},statusNow),"complete");
-assert.equal(studyEntryStatus({kind:"task",date:"2026-11-23",done:true,executed:false},statusNow),"pending");
+assert.equal(studyEntryStatus({kind:"task",date:"2026-11-23",done:true,executed:false},statusNow),"complete");
 assert.equal(studyEntryStatus({kind:"event",type:"study",date:"2026-11-22",startTime:"09:00"},statusNow),"pending","No invented end time");
 assert.equal(studyEntryStatus({kind:"event",type:"study",date:"2026-11-22",endTime:"16:00"},statusNow),"overdue");
 assert.equal(studyEntryStatus({kind:"event",type:"study",date:"2026-11-22",endTime:"18:00"},statusNow),"pending");

@@ -6,7 +6,7 @@ import {openWeeklyPlanner} from "./study-batch-editor.js";
 import {scheduleDropTime,createScheduleDragFeedback} from "./study-drag-preview.js";
 import {renderScheduleCourseFilter,bindScheduleCourseFilter,matchesScheduleCourses,normalizeScheduleSelection} from "./study-schedule-filter.js";
 import { studyEntryStatus, studyExamEntries, studyPlanFocusDate, studyScheduleEntries, courseStudyTasks, taskActualHours, addPlanDays, planWeek, studySessionHours,studyTaskItems,studyTaskWindow,studyCalendarEntries,monthTaskWeeks,studyWeekLabel,eventSchedulingMode,taskSchedulingMode,studySchedulePeriod,shiftStudyScheduleDate,studyMonthEntries,studyCalendarWeek,studyWeekNumber } from "./study-plan-core.js";
-const SCHEDULE_VERSION="2026.11.30.9";
+const SCHEDULE_VERSION="2026.12.07.1";
 const en=()=>window.studyI18n?.getLanguage?.()==="en";
 const w=(zh,english)=>en()?english:zh;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -38,14 +38,14 @@ const taskPath=e=>[e.group||e.taskGroup,e.kind==="task"||e.sourceTask?e.title:e.
 export const calendarStatusClass=e=>"study-status-"+studyEntryStatus(e);
 export function calendarStatusBadge(e,compact=false){
   const status=studyEntryStatus(e),content=e.contentTask||(e.kind==="task"&&!e.date)||e.sourceTask;
-  const label=status==="complete"?(content?w("内容已完成","Task completed"):w("已执行","Executed")):
-    status==="overdue"?(content?w("已过期未完成","Overdue task"):compact?w("已过期","Overdue"):w("已过期未执行","Missed time plan")):
+  const label=status==="complete"?w("已完成","Completed"):
+    status==="overdue"?(content?w("已过期未完成","Overdue task"):compact?w("已过期","Overdue"):w("已过期未完成","Overdue task")):
     status==="exam"?w("考试","Exam"):status==="record"?w("实际计时","Actual time"):status==="date"?w("重要日期","Key date"):
-    (content?w("内容待完成","Task pending"):!e.date&&!e.weekOf?w("待安排","Unscheduled"):w("待执行","Planned"));
+    (content?w("内容待完成","Task pending"):!e.date&&!e.weekOf?w("待安排","Unscheduled"):w("待完成","Pending"));
   return `<span class="study-status-badge" data-status-badge>${esc(label)}</span>`;
 }
 export function renderCalendarLegend(){
-  const items=[["complete",w("已完成 / 已执行","Completed / executed")],["overdue",w("已过期未完成","Overdue / missed")],["pending",w("待完成 / 待执行","Pending / planned")],["exam",w("考试","Exam")],["record",w("实际计时（虚线）","Actual time (dashed)")],["date",w("重要日期","Key date")]];
+  const items=[["complete",w("已完成","Completed")],["overdue",w("已过期未完成","Overdue / missed")],["pending",w("待完成","Pending")],["exam",w("考试","Exam")],["record",w("实际计时（虚线）","Actual time (dashed)")],["date",w("重要日期","Key date")]];
   return `<div class="study-calendar-legend" aria-label="${w("日历颜色说明","Calendar color legend")}">${items.map(([status,label])=>`<span class="study-legend-item study-status-${status}"><i aria-hidden="true"></i>${esc(label)}</span>`).join("")}</div>`;
 }
 
@@ -158,7 +158,7 @@ function renderStudySchedule(state){
   const timed=entries.filter(e=>e.date&&e.startTime);
   const begin=Math.min(8,...timed.map(e=>Math.floor(minutes(e.startTime)/60)),...sessions.map(s=>new Date(s.startAt).getHours()));
   const end=Math.min(24,Math.max(20,...timed.map(e=>Math.ceil((e.endTime?minutes(e.endTime):minutes(e.startTime)+Math.max(.5,studySessionHours(e)||.5)*60)/60)),...sessions.map(s=>new Date(s.endAt).getHours()+1))),height=(end-begin)*56;
-  const execution=(e,compact=false)=>canExecute(e)?`<label class="schedule-execution"><input type="checkbox" data-schedule-execute ${e.executed?"checked":""}>${compact?w("已执行","Executed"):w("已按计划执行","Executed as planned")}</label>`:"";
+  const execution=(e,compact=false)=>canExecute(e)?`<label class="schedule-execution"><input type="checkbox" data-schedule-execute ${e.executed?"checked":""}>${w("完成","Done")}</label>`:"";
   function card(e,style=""){
     return `<article class="schedule-event ${esc(e.kind==="task"?"plan-task":e.type)} ${e.done?"done":""} ${e.executed?"executed":""} ${calendarStatusClass(e)} ${focusTaskId&&e.taskId===focusTaskId?"is-focused":""}" draggable="${cancellable(e)}" data-scheduling-mode="${esc(e.schedulingMode||"")}" data-study-status="${studyEntryStatus(e)}" data-task-source-id="${esc(e.taskId||"")}" data-entry="${esc(e.id)}" style="${calendarCourseStyle(e.course)}${style}">
       ${e.kind!=="exam"&&e.kind!=="calendar"?`<button type="button" class="schedule-delete-x" data-delete-calendar title="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}" aria-label="${e.taskId?w("删除任务","Delete task"):w("删除事项","Delete event")}">×</button>`:""}${movable(e)?`<button type="button" class="schedule-drag-grip" data-drag-entry draggable="true" aria-label="${w("拖动此时段","Drag this session")}">⠿</button>`:""}<button class="schedule-event-open" type="button" title="${esc(calendarTooltip(e))}" aria-label="${esc(calendarTooltip(e))}">${calendarNameMarkup(e)}<b class="calendar-clock">${esc(e.startTime?e.startTime+(e.endTime?"–"+e.endTime:""):e.period||(e.date?w("全天","All day"):w("待安排","Unscheduled")))}${studySessionHours(e)>0?" · "+number(studySessionHours(e))+" h":""}</b></button>${calendarStatusBadge(e,true)}${execution(e,true)}${movable(e)&&canExecute(e)&&e.date&&e.startTime?`<button type="button" draggable="false" class="schedule-resize" data-resize-entry aria-label="${w("拖动调整时长；也可点击时段编辑","Drag to resize, or click the session to edit")}"></button>`:""}
@@ -167,8 +167,8 @@ function renderStudySchedule(state){
   return `<section class="study-schedule ${mode==="month"?"is-month-view":""} ${expanded?"calendar-expanded":""} ${window.studyTrackerBridge?.getDegreeWorkspace?.()?.editable===false?"is-readonly":""}" data-calendar-surface="${surface}"><header class="schedule-controls"><div>${btn("‹","prev")}${btn(w("今天","Today"),"today")}${btn("›","next")}</div><div class="schedule-week-heading"><strong>${mode==="month"?esc(new Intl.DateTimeFormat(en()?"en-GB":"zh-CN",{year:"numeric",month:"long"}).format(new Date(first+"T12:00:00"))):first+" — "+last}</strong><small data-calendar-week>${mode==="month"?w("点击日期查看具体时段","Click a date for time slots"):esc(studyWeekLabel(selectedDate,state.degreePlan,en(),{dates:false}))}</small></div><div class="schedule-view-switch">${[["month",w("月视图","Month")],["week",w("周视图","Week")],["day",w("日视图","Day")]].map(([value,label])=>`<button class="btn secondary" type="button" data-schedule="${value}" aria-pressed="${mode===value}">${label}</button>`).join("")}</div>
     ${renderScheduleCourseFilter(state,selectedCourses,coursePickerOpen,courseGrouping,coursePickerExtraOpen)}
     <label>${w("跳到日期","Go to date")}<input class="input" type="date" data-schedule-date value="${selectedDate}"></label>${filter?btn(w("课程任务","Course tasks"),"edit-course"):""}${btn(w("+ 安排学习时段","＋ Plan study session"),"new-session")}<small class="schedule-version" data-schedule-version title="${w("当前载入的时间表版本","Loaded timetable version")}">v${SCHEDULE_VERSION}</small></header>
-    <div class="schedule-summary"><span>${mode==="month"?w("本月计划","Planned this month"):w("本周 / 当日计划","Planned this period")}<b>${number(weekPlans.reduce((n,e)=>n+studySessionHours(e),0))} h</b></span><span>${w("计划任务时段已执行","Executed plan sessions")}<b>${weekPlans.filter(e=>e.executed).length} / ${weekPlans.length}</b></span><span>${w("实际学习计时","Actual study time")}<b>${number(sessions.reduce((n,s)=>n+s.durationMs/3600000,0))} h</b></span><span>${mode==="month"?w("本月未完成内容任务预计用时","Incomplete content task estimates this month"):w("未完成内容任务预计用时","Incomplete content task estimates")}<b>${number(unfinished.reduce((n,e)=>n+(e.hours??0),0))} h${unestimated?" + "+unestimated+" "+w("项未估算","unestimated"):""}</b></span></div>
-    <p class="degree-help">${w("彩色块是计划，虚线块是实际计时。执行勾选、内容任务完成和实际计时分别保存。","Colored blocks are plans; dashed blocks are actual time. Execution, task completion and actual time are saved separately.")}</p>
+    <div class="schedule-summary"><span>${mode==="month"?w("本月计划","Planned this month"):w("本周 / 当日计划","Planned this period")}<b>${number(weekPlans.reduce((n,e)=>n+studySessionHours(e),0))} h</b></span><span>${w("已完成计划时段","Completed plan sessions")}<b>${weekPlans.filter(e=>e.executed).length} / ${weekPlans.length}</b></span><span>${w("实际学习计时","Actual study time")}<b>${number(sessions.reduce((n,s)=>n+s.durationMs/3600000,0))} h</b></span><span>${mode==="month"?w("本月未完成内容任务预计用时","Incomplete content task estimates this month"):w("未完成内容任务预计用时","Incomplete content task estimates")}<b>${number(unfinished.reduce((n,e)=>n+(e.hours??0),0))} h${unestimated?" + "+unestimated+" "+w("项未估算","unestimated"):""}</b></span></div>
+    <p class="degree-help">${w("彩色块是计划，虚线块是实际计时。勾选完成会同步学习进度；计时不会自动完成任务。","Colored blocks are plans; dashed blocks are actual time. Completion syncs with learning progress; timing never completes a task automatically.")}</p>
     ${renderCalendarLegend()}<p class="course-color-note">${w("每门课用不同顶边颜色；侧边与状态文字表示是否完成。","Each course has a different top color; side colors and labels show status.")}</p>
     <div class="schedule-workspace"><aside class="schedule-plan-list">${renderTaskShelf(allTasks)}</aside>
     <section class="calendar-resize-frame" style="${!expanded&&size.width?"width:"+size.width+"px;":""}${!expanded&&size.height?"height:"+size.height+"px;":""}"><div class="calendar-size-tools"><small>${w("拖动右下角，文字与格子同步缩放","Drag the corner to scale text and cells together")}</small><div class="calendar-zoom-controls" role="group" aria-label="${w("日历内容缩放","Calendar content zoom")}"><button class="btn secondary" type="button" data-calendar-zoom-step="-1" aria-label="${w("缩小日历内容","Zoom out")}">−</button><output data-calendar-zoom-label aria-live="polite">${Math.round(zoom*100)}%</output><button class="btn secondary" type="button" data-calendar-zoom-step="1" aria-label="${w("放大日历内容","Zoom in")}">＋</button></div>${btn(expanded?w("退出全屏","Exit full screen"):w("全屏日历","Full-screen calendar"),"expand-calendar")}${btn(w("还原大小","Reset size"),"reset-calendar")}</div>${mode==="month"?`<div class="schedule-scroll schedule-month-scroll"><div class="calendar-canvas" data-calendar-canvas data-calendar-zoom="${zoom}" style="zoom:${zoom}">${renderScheduleMonth(state,first,last,entries,sessions)}</div></div>`:`<div class="schedule-scroll"><div class="calendar-canvas" data-calendar-canvas data-calendar-zoom="${zoom}" style="zoom:${zoom}"><div class="schedule-table" style="--days:${dates.length};min-width:${dates.length===1?300:850}px">
@@ -290,7 +290,7 @@ function editWindow(task){
     const initial={title:entry?.title||plannedTask?.title||w("学习时段","Study session"),date:entry?.date||selectedDate,period:entry?.period||"",weekOf:entry?(entry.weekOf||""):(plannedTask?.weekOf||planWeek(selectedDate)),startTime:entry?.startTime||"",endTime:entry?.endTime||"",hours:entry?(isTask?entry.scheduleHours??entry.hours:entry.hours??(entry.startTime&&entry.endTime?studySessionHours(entry):null)):plannedTask?.hours??null,taskLink:entry?.taskSeriesKey?"series:"+entry.taskSeriesKey:entry?.taskId||plannedTask?.taskId||""};
     Object.assign(initial,preset);if(plannedTask&&!Object.hasOwn(preset,"hours"))initial.hours=plannedTask.remainingHours==null?null:plannedTask.remainingHours>0?Math.min(dropHours,plannedTask.remainingHours):dropHours;
     let timerAfterSave=false,linkedTask=null,modeEdited=false,linkEdited=false,shiftEditor=null;
-    const form=showDialog(entry?course.name+" · "+entry.title:w("添加学习时段","Add study session"),`<div class="session-editor-intro">${w("预计时间用于安排学习；执行勾选与内容任务的完成分别保存。任务关联可留空。","Plan time; execution and task completion are saved separately. Task linking is optional.")}</div>
+    const form=showDialog(entry?course.name+" · "+entry.title:w("添加学习时段","Add study session"),`<div class="session-editor-intro">${w("只需勾选一次完成，关联任务会同步到学习进度和其他时段。计时单独记录，不会自动完成。","Check completion once to update the linked task in progress and every session. Time is tracked separately and never completes a task automatically.")}</div>
       <div class="session-task-actions">${entry&&!entry.sourceTask?btn(w("取消这个时段，保留任务","Cancel this session, keep task"),"unschedule"):""}<div class="session-task-actions">${btn(w("编辑关联任务","Edit linked task"),"edit-task")}${btn(w("删除关联任务","Delete linked task"),"delete-linked-task")}</div></div>
       <label>${w("所属课程","Course")}<select class="input" name="courseId" ${entry?"disabled":""}>${courses.map(c=>`<option value="${esc(c.id)}" ${c.id===course.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label>
       ${field(w("安排名称","Time plan"),"title",initial.title,"text",isTask?"readonly":"")}
@@ -299,20 +299,25 @@ function editWindow(task){
       <div class="degree-fields">${field(w("开始时间（可选）","Start (optional)"),"startTime",initial.startTime,"time")}${field(w("结束时间（可选）","End (optional)"),"endTime",initial.endTime,"time")}</div>
       ${isTask?"":`<label>${w("关联内容任务（可选）","Content task (optional)")}<select class="input" name="taskLink"></select></label>`}
       <p data-linked-task-label class="session-linked-task"></p>
-      ${!isDeadline?`<label class="session-execution-check"><input type="checkbox" name="executed" ${entry?.executed?"checked":""}>${w("这段安排已按计划执行","Executed this time plan")}</label>`:""}
-      ${entry?.repeat?`<p class="degree-help">${w("只修改这一次；整组重复可在课程计划里编辑。","Edits affect this occurrence. Edit the course plan for the full series.")}</p>`:""}
-      <div class="session-task-progress"><label class="plan-check"><input type="checkbox" name="done">${w("任务内容已完成","Task content completed")}</label>${btn(w("保存并开始计时","Save & start timer"),"task-timer")}</div>
+      ${entry?.repeat?`<p class="degree-help">${w("时间修改只影响本次；完成勾选同步同一任务。整组重复可在课程计划里编辑。","Time edits affect this occurrence; completion updates the shared task. Edit the course plan for the full series.")}</p>`:""}
+      <div class="session-task-progress"><label class="plan-check session-execution-check"><input type="checkbox" name="done">${w("完成","Done")}</label>${btn(w("保存并开始计时","Save & start timer"),"task-timer")}</div>
       <details class="plan-row-details"><summary>${w("所属周和详细说明","Flexible week and details")}</summary>${field(w("所属周（日期待定时使用）","Week of (if date TBD)"),"weekOf",initial.weekOf,"date")}<label>${w("说明","Details")}<textarea class="input" name="detail" rows="3">${esc(entry?.detail||"")}</textarea></label></details>
       ${entry&&entry.taskId?btn(w("+ 为这个任务再安排一段","＋ Schedule another session for this task"),"add-task-session"):""}${entry?btn(w("编辑课程任务","Edit course tasks"),"edit-source"):""}`,data=>{
         if(shiftEditor?.active){shiftEditor.save();return;}
         const hours=data.get("hours")===""?null:Number(data.get("hours"));if(hours!==null&&(!Number.isFinite(hours)||hours<0||hours>1000))throw new Error(w("请填写有效的预计小时。","Enter valid planned hours."));
-        const values={date:data.get("date"),startTime:data.get("startTime"),endTime:data.get("endTime"),period:data.get("period"),hours,executed:data.has("executed"),weekOf:data.get("weekOf"),detail:data.get("detail")};
+        const values={date:data.get("date"),startTime:data.get("startTime"),endTime:data.get("endTime"),period:data.get("period"),hours,weekOf:data.get("weekOf"),detail:data.get("detail")};
         if(!values.date)throw new Error(w("请选择这个时段的日期；尚未决定时，可取消并将任务留在待安排区。","Choose a date for this session, or cancel to leave the task unscheduled."));
         if(!isTask){values.title=data.get("title");const link=data.get("taskLink")||"";values.taskId=link.startsWith("series:")?"":link;values.taskSeriesKey=link.startsWith("series:")?link.slice(7):"";}
         if(data.has("schedulingMode")&&(modeEdited||!entry))values.schedulingMode=data.get("schedulingMode");
         if(linkEdited)values.autoLinkDisabled=!(data.get("taskLink")||"");
         if(linkedTask&&form.elements.done.checked!==linkedTask.done)values.taskDone=form.elements.done.checked;
-        if(entry){if(isDeadline&&!values.date)throw new Error(w("请填写截止日期。","Deadline date required."));patch(entry,values);}
+        if(!linkedTask&&!isDeadline)values.executed=form.elements.done.checked;
+        if(entry){
+          if(isDeadline&&!values.date)throw new Error(w("请填写截止日期。","Deadline date required."));
+          const old={...initial,title:entry.title,detail:entry.detail||"",taskId:initial.taskLink.startsWith("series:")?"":initial.taskLink,taskSeriesKey:initial.taskLink.startsWith("series:")?initial.taskLink.slice(7):"",executed:entry.executed===true};
+          const changed=Object.fromEntries(Object.entries(values).filter(([key,value])=>key==="taskDone"||JSON.stringify(value??"")!==JSON.stringify(old[key]??"")));
+          if(Object.keys(changed).length)patch(entry,changed);
+        }
         else{
           const current=bridge.getDegreeWorkspace(),target=findScheduleCourse(bridge.getState(),form.elements.courseId.value),events=structuredClone(target.planEvents||[]);
           const tasks=courseStudyTasks(target,current.semesters);
@@ -335,8 +340,8 @@ function editWindow(task){
       const tasks=courseStudyTasks(course,state.semesters),key=isTask?entry.taskId:form.elements.taskLink?.value||"";
       linkedTask=key.startsWith("series:")?tasks.find(t=>t.seriesKey===key.slice(7)&&t.weekOf===planWeek(form.elements.date.value||form.elements.weekOf.value||today())):tasks.find(t=>t.id===key);
       if(form.elements.schedulingMode&&linkedTask&&!modeEdited)form.elements.schedulingMode.value=taskSchedulingMode(linkedTask,course.planEvents);
-      form.elements.done.disabled=!linkedTask;form.elements.done.checked=linkedTask?.done===true;
-      form.querySelector("[data-linked-task-label]").textContent=linkedTask?[linkedTask.group,linkedTask.title].filter(Boolean).join(" · ")+" · "+w("预计 ","Estimated ")+(linkedTask.hours==null?w("未估算","unknown"):number(linkedTask.hours)+" h")+" · "+w("实际 ","Actual ")+number(taskActualHours(state,linkedTask.id))+" h"+(()=>{const task=items.find(t=>t.taskId===linkedTask.id);return task?" · "+w("已安排 ","Scheduled ")+number(task.plannedHours)+" h"+(task.remainingHours==null?"":" · "+w("还需安排 ","Still to schedule ")+number(task.remainingHours)+" h"):"";})():w("当前不关联内容任务，执行勾选仍可独立使用。","No linked task; execution can still be tracked independently.");
+      form.elements.done.disabled=isDeadline&&!linkedTask;form.elements.done.checked=linkedTask?linkedTask.done===true:entry?.executed===true;
+      form.querySelector("[data-linked-task-label]").textContent=linkedTask?[linkedTask.group,linkedTask.title].filter(Boolean).join(" · ")+" · "+w("预计 ","Estimated ")+(linkedTask.hours==null?w("未估算","unknown"):number(linkedTask.hours)+" h")+" · "+w("实际 ","Actual ")+number(taskActualHours(state,linkedTask.id))+" h"+(()=>{const task=items.find(t=>t.taskId===linkedTask.id);return task?" · "+w("已安排 ","Scheduled ")+number(task.plannedHours)+" h"+(task.remainingHours==null?"":" · "+w("还需安排 ","Still to schedule ")+number(task.remainingHours)+" h"):"";})():w("这是独立安排，可单独勾选完成。","This is an independent plan with its own completion check.");
       form.querySelector('[data-schedule="task-timer"]').disabled=!linkedTask?.canonical;
       for(const action of ["edit-task","delete-linked-task"])form.querySelector('[data-schedule="'+action+'"]').disabled=!linkedTask;
     }

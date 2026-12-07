@@ -10,7 +10,7 @@ export function attachScheduleShift(form,{bridge,course,entry}){
   let context;
   try{context=scheduleShiftContext(bridge.getState(),course.id,entry.id);}catch{
     const unavailable=document.createElement("details");unavailable.className="schedule-shift-controls";unavailable.dataset.shiftUnavailable="";
-    const message=entry.executed?w("这段安排已经执行。请从下一项尚未执行的自由时段开始调整。","This session was executed. Start from the next unexecuted flexible session."):
+    const message=entry.executed?w("这个任务已完成。请从下一项未完成的自由时段开始调整。","This task is completed. Start from the next unfinished flexible session."):
       entry.contentDone||entry.kind==="task"&&entry.done?w("这个任务已完成。请点要前移或顺延的第一项未完成任务。","This task is completed. Choose the first unfinished task you want to move."):
       entry.schedulingMode==="fixed"?w("这是固定时段。批量调整从一个未完成的自由时段开始。","This is a fixed session. Start a batch from an unfinished flexible session."):
       entry.sourceTask||["deadline","milestone"].includes(entry.type)?w("这是截止日期或重要日期，请从课程的学习时段中使用批量调整。","This is a deadline or milestone. Use a course study session for batch adjustment."):
@@ -24,7 +24,7 @@ export function attachScheduleShift(form,{bridge,course,entry}){
   section.innerHTML=`<summary>${w("批量调整：提前／顺延","Adjust same-category tasks: earlier / later")}</summary>
     <p class="degree-help">${esc(context.task.group)} · ${w("从第 ","From #")}${context.task.ordinal}${w(" 项开始，按学习进度的任务顺序调整已有时段。"," onward, following the progress task order.")}</p>
     <label>${w("调整到哪一项","Last task in the range")}<select class="input" data-shift-end>${options.map((task,index)=>`<option value="${esc(task.taskId)}" ${index===options.length-1?"selected":""}>#${task.ordinal} · ${esc(task.title)}</option>`).join("")}</select></label>
-    <p class="degree-help">${w("选择新的起始日期和时间，再预览。每段保留原时长；未安排的部分、已完成/执行及固定时段保留。","Choose the new starting date and time, then preview. Keep session durations; unscheduled work and completed, executed or fixed sessions stay as they are.")}</p>
+    <p class="degree-help">${w("选择新的起始日期和时间，再预览。每段保留原时长；未安排的部分、已完成及固定时段保留。","Choose the new starting date and time, then preview. Keep session durations; unscheduled work and completed or fixed sessions stay as they are.")}</p>
     <button type="button" class="btn secondary" data-shift-preview>${w("预览批量调整","Preview range adjustment")}</button>
     <div class="schedule-shift-preview" data-shift-preview-box></div>`;
   form.querySelector(".session-editor-intro").after(section);

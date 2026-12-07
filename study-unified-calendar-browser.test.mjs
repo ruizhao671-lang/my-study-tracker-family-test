@@ -32,7 +32,7 @@ try{
  assert.equal(await short.locator(".calendar-course-name").isVisible(),true);assert.equal(await short.locator(".calendar-category-name").isVisible(),true);assert.equal(await short.locator(".calendar-task-name").isVisible(),false);
  assert.ok((await long.locator(".calendar-clock").innerText()).includes("09:00–13:00"));
  assert.ok((await long.locator(".schedule-event-open").getAttribute("title")).includes("Arbeitsblock 72"));
- assert.ok((await cal().locator(".schedule-summary").innerText()).includes("计划任务时段已执行"));assert.ok((await cal().locator(".schedule-summary").innerText()).includes("未完成内容任务预计用时"));
+ assert.ok((await cal().locator(".schedule-summary").innerText()).includes("已完成计划时段"));assert.ok((await cal().locator(".schedule-summary").innerText()).includes("未完成内容任务预计用时"));
  // Overlapping actual and planned records have independent clickable lanes.
  const record=cal().locator('[data-actual-record="record"]');
  assert.equal(await record.locator(".calendar-course-name").innerText(),"Ingenieurpraxis · Teil 2");
@@ -88,7 +88,7 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"No page-level overflow on mobile");
  assert.equal(await action("day").isVisible(),true);assert.equal(await page.locator("#undoBtn").isVisible(),true);
  await page.evaluate(()=>studyI18n.setLanguage("en"));await page.waitForTimeout(120);
- assert.ok((await cal().locator(".schedule-summary").innerText()).includes("Executed plan sessions"));
+ assert.ok((await cal().locator(".schedule-summary").innerText()).includes("Completed plan sessions"));
  await page.reload({waitUntil:"networkidle"});await page.waitForFunction(()=>window.studyNavigation&&!studyNavigation.restoring());assert.equal(await page.evaluate(()=>studyTrackerBridge.getActivePanel()),"timer");assert.equal(await cal().locator("[data-schedule-date]").inputValue(),"2026-11-30");
  await page.locator("#addManualSessionBtn").click();await page.locator('#editForm [name="manualStartAt"]').fill("2026-12-05T07:30");await page.locator('#editForm [name="manualEndAt"]').fill("2026-12-05T08:00");await page.locator("#editForm [type=submit]").click();
  assert.equal(await cal().locator("[data-schedule-date]").inputValue(),"2026-12-05");assert.equal(await action("day").getAttribute("aria-pressed"),"true");assert.equal(await cal().locator(".schedule-actual").count(),1,"Saved manual records immediately open on the correct calendar date");assert.equal((await get()).semesters[0].courses[0].categories[0].tasks[0].done,false);

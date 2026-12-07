@@ -72,10 +72,10 @@ try{
   await page.evaluate(()=>studyDegree.openSchedule("demo","2026-11-23"));
   const weekly=planEvents(state).find(e=>e.title==="Weekly practice");
   await page.locator('.schedule-event[data-entry="plan-event:'+weekly.id+':2026-11-23"] [data-schedule-execute]').check();
-  state=await get();assert.equal(learningTasks(state).find(t=>t.id===exercise.id).done,false);assert.equal(state.timer.sessions.length,0);
-  assert.deepEqual(planEvents(state).find(e=>e.id===weekly.id).completedDates,["2026-11-23"]);
+  state=await get();assert.equal(learningTasks(state).find(t=>t.id===exercise.id).done,true);assert.equal(state.timer.sessions.length,0);
+  assert.deepEqual(planEvents(state).find(e=>e.id===weekly.id).completedDates,[]);
   await page.locator("[data-schedule-date]").fill("2026-11-30");await page.locator("[data-schedule-date]").dispatchEvent("change");
-  assert.equal(await page.locator('.schedule-event[data-entry="plan-event:'+weekly.id+':2026-11-30"] [data-schedule-execute]').isChecked(),false);
+  assert.equal(await page.locator('.schedule-event[data-entry="plan-event:'+weekly.id+':2026-11-30"] [data-schedule-execute]').isChecked(),true);
   await page.locator("[data-schedule-date]").fill("2026-11-23");await page.locator("[data-schedule-date]").dispatchEvent("change");
   const independent=planEvents(state).find(e=>e.title==="Independent study");
   let card=page.locator('.schedule-event[data-entry="plan-event:'+independent.id+':2026-11-24"]');
@@ -86,7 +86,7 @@ try{
   state=await get();assert.equal(planEvents(state).find(e=>e.id===independent.id).hours,3);
   assert.equal(planEvents(state).find(e=>e.id===independent.id).taskId,exercise.id);
   assert.equal(planEvents(state).find(e=>e.id===independent.id).executed,true);
-  assert.equal(learningTasks(state).find(t=>t.id===exercise.id).done,false);
+  assert.equal(learningTasks(state).find(t=>t.id===exercise.id).done,true);
   await card.locator(".schedule-event-open").click();await page.locator('#degreeDialog [name="taskLink"]').selectOption("");await save();
   assert.equal(planEvents(await get()).find(e=>e.id===independent.id).taskId,"");
   console.log("PASS time plans: independent execution, per-occurrence recurrence, edit hours/times, optional task link and unlink, with no fabricated timer record");
@@ -131,9 +131,9 @@ try{
   state=await get();assert.equal(planEvents(state).find(e=>e.id===independent.id).executed,true);
   assert.equal(learningTasks(state).find(t=>t.id===exercise.id).done,false);
   await page.evaluate(()=>studyTrackerBridge.openStudyCalendar("2026-11-24"));
-  const calendar=page.locator('[data-calendar-item-id="plan-event:'+independent.id+':2026-11-24"]');
-  assert.equal(await calendar.locator('[data-action="execute-planned-session"]').isChecked(),true);
-  await calendar.locator('[data-action="execute-planned-session"]').uncheck();
+  const calendar=page.locator('.schedule-event[data-entry="plan-event:'+independent.id+':2026-11-24"]');
+  assert.equal(await calendar.locator('[data-schedule-execute]').isChecked(),true);
+  await calendar.locator('[data-schedule-execute]').uncheck();
   assert.equal(planEvents(await get()).find(e=>e.id===independent.id).executed,false);
   await page.evaluate(id=>studyTrackerBridge.patchStudyScheduleEntry("demo","plan-event:"+id+":2026-11-23","2026-11-23",{executed:true}),evening.id);
   await page.evaluate(hash=>{location.hash=hash;},hash);await preview();
@@ -143,12 +143,12 @@ try{
   await mergeTask.locator('[data-field="done"]').uncheck();
   await pane("events");
   const mergeEvent=page.locator("[data-review-event]").first();
-  assert.equal(await mergeEvent.locator('[data-field="executed"]').isChecked(),true);
-  await mergeEvent.locator('[data-field="executed"]').uncheck();
+  assert.equal(await mergeEvent.locator('[data-field="taskDone"]').isChecked(),false);
+  await mergeEvent.locator('[data-field="taskDone"]').uncheck();
   await save();await page.locator('[data-plan-action="schedule"]').click();
   state=await get();assert.equal(learningTasks(state).length,4); // the previously excluded task is explicitly included on this import
   assert.equal(learningTasks(state).filter(t=>t.planImportKey==="task:exercise").length,1);
-  assert.deepEqual(planEvents(state).find(e=>e.id===weekly.id).completedDates,["2026-11-23"]);
+  assert.deepEqual(planEvents(state).find(e=>e.id===weekly.id).completedDates,[]);
   assert.equal(learningTasks(state).find(t=>t.id==="existing").done,false);
   assert.equal(planEvents(state).find(e=>e.id===evening.id).executed,false);
   await page.evaluate(()=>studyDegree.openSchedule("demo","2026-11-23"));

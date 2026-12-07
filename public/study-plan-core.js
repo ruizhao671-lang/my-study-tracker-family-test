@@ -1,6 +1,6 @@
 import {scheduleCourses,findScheduleCourse,ensureStudyCourse} from "./study-workspace.js";
 import {repairFixedClassLinks} from "./study-class-links.js";
-import {studyTaskIndex,reconcileLinkedTasks} from "./study-task-sync.js";
+import {studyTaskIndex,reconcileLinkedTasks,setStudyTaskDone} from "./study-task-sync.js";
 import {TASK_FIELDS,EVENT_FIELDS,importFields,matchImportedItem,hydrateImportedItem,itemIdentity,validateImportIds} from "./study-plan-update-core.js";
 import { creditNumber, parseStudyTasks, setProgressLink, nextExam, isEarned, TUM_TERMS } from "./degree-core.js";
 
@@ -416,7 +416,7 @@ export function studyScheduleEntries(state, from, until) {
         const mapped=event.taskWeekLinks?.[planWeek(occurrence.date||occurrence.weekOf||from)];
         const task=mapped?tasks.find(t=>t.id===mapped):event.taskSeriesKey ? tasks.find(task=>task.seriesKey===event.taskSeriesKey && task.weekOf===planWeek(occurrence.date || occurrence.weekOf || from)) : tasks.find(task=>task.id===occurrence.taskId);
         const archived=event.archivedTask||event.removedTaskWeeks?.[planWeek(occurrence.date||occurrence.weekOf||from)];
-        entries.push({ ...occurrence,archivedTask:archived, schedulingMode:task?taskSchedulingMode(task,course.planEvents):eventSchedulingMode(occurrence),taskId:task?.id || occurrence.taskId, taskGroup:task?.group||archived?.group||"", taskTitle:task?.title||archived?.title||"", contentDone:task?.done===true, course, kind: "event", id: "plan-event:" + event.id + ":" + (occurrence.date || "flexible") });
+        entries.push({ ...occurrence,archivedTask:archived, schedulingMode:task?taskSchedulingMode(task,course.planEvents):eventSchedulingMode(occurrence),taskId:task?.id || occurrence.taskId, taskGroup:task?.group||archived?.group||"", taskTitle:task?.title||archived?.title||"", contentDone:task?.done===true,completionLinked:Boolean(task),executed:task?task.done===true:occurrence.executed===true, course, kind: "event", id: "plan-event:" + event.id + ":" + (occurrence.date || "flexible") });
       }
     }
     for (const task of tasks) {
@@ -427,7 +427,7 @@ export function studyScheduleEntries(state, from, until) {
       if (!task.date && task.weekOf && (addPlanDays(task.weekOf, 6) < from || task.weekOf > until)) continue;
       if(!task.date && entries.some(entry=>entry.course.id===course.id && entry.kind==="event" && entry.taskId===task.id &&
         entry.type==="study")) continue;
-      entries.push({ ...task, schedulingMode:taskSchedulingMode(task,course.planEvents),taskId: task.id, executed:task.scheduleExecuted===true, course, kind: "task", id: "plan-task:" + task.id });
+      entries.push({ ...task, schedulingMode:taskSchedulingMode(task,course.planEvents),taskId: task.id, executed:task.done===true,contentDone:task.done===true,completionLinked:true, course, kind: "task", id: "plan-task:" + task.id });
     }
   }
   return entries;
@@ -463,10 +463,13 @@ export function patchStudyScheduleEntry(state,courseId,entryId,date,changes) {
   if(viaDrag&&sourceEntry?.schedulingMode==="fixed")throw new Error("固定时间不能拖动，请先切换为自由安排。");
   if("schedulingMode" in changes){const target=tasks.find(task=>task.id===(kind==="plan-task"?id:sourceEntry?.taskId));if(target){target.schedulingMode=changes.schedulingMode;target.classDefaultMode=false;}}
   changes=scheduleChanges;
-  if(typeof taskDone==="boolean"){
-    const entry=studyScheduleEntries(state,date||"0001-01-01",date||"9999-12-31").find(entry=>entry.id===entryId);
-    const target=tasks.find(task=>task.id===(kind==="plan-task"?id:entry?.taskId));
-    if(target){target.done=taskDone;target.doneEdited=true;}
+  const completionId=["plan-task","plan-deadline"].includes(kind)?id:Object.hasOwn(changes,"taskId")&&!changes.taskSeriesKey?changes.taskId:sourceEntry?.taskId;
+  const completionTask=tasks.find(task=>task.id===completionId);
+  const completed=typeof taskDone==="boolean"?taskDone:completionTask&&Object.hasOwn(changes,"executed")?changes.executed===true:undefined;
+  if(completionTask&&typeof completed==="boolean"){
+    completionTask.done=completed;completionTask.doneEdited=true;
+    delete changes.executed;
+    if(!Object.keys(changes).length){setStudyTaskDone(state,completionTask.id,completed,courseId);return;}
   }
   if(kind==="plan-task" || kind==="plan-deadline"){
     const task=tasks.find(task=>task.id===id);
@@ -508,7 +511,7 @@ export function studyEntryStatus(entry,now=new Date()) {
   if(entry.kind==="record" || type==="record")return "record";
   const content=entry.contentTask || (entry.kind==="task" && !entry.date) || entry.sourceTask;
   if((type==="milestone" || type==="deadline" || type==="reminder") && !entry.sourceTask)return "date";
-  if(content ? entry.done : entry.executed)return "complete";
+  if(content||entry.kind==="task" ? entry.done : entry.completionLinked?entry.contentDone:entry.executed)return "complete";
   const current=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
   const due=content ? [entry.deadline,entry.windowEnd||(entry.weekOf?addPlanDays(entry.weekOf,6):"")].filter(validPlanDate).sort()[0] || entry.date || "" :
     entry.date || (entry.weekOf?addPlanDays(entry.weekOf,6):"");

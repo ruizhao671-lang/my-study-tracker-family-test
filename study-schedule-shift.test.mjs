@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import {migrateTaskCompletion} from "./public/study-task-sync.js";
 import {scheduleShiftContext,previewScheduleShift,applyScheduleShift,preserveScheduleShiftNotes} from "./public/study-schedule-shift.js";
 import {studyScheduleEntries,studyTaskItems} from "./public/study-plan-core.js";
 const now=new Date("2026-11-30T08:00:00");
-function fixture({rules=true}={}){
+function rawFixture({rules=true}={}){
  const tasks=[{id:"a",title:"Zulu renamed",note:"Private A",detail:"05.11.26",attachments:[{name:"keep.pdf",data:"keep"}],estimatedHours:null,done:false},{id:"b",title:"Alpha",estimatedHours:4,note:"Private B",done:false},{id:"c",title:"Chapter 200",estimatedHours:2,done:false},{id:"d",title:"Chapter 1",done:false},{id:"pending",title:"Unscheduled",done:false},{id:"done",title:"Done",done:true},{id:"fixed",title:"Fixed",done:false,schedulingMode:"fixed"},{id:"executed",title:"Executed",done:false}];
  const events=["a","b","c","d"].map((taskId,i)=>({id:taskId,type:"study",title:"Session "+taskId,taskId,date:"2026-12-0"+(i+1),startTime:"09:00",endTime:"11:00",hours:2,detail:"Event note "+taskId}));
  events.push({id:"done",taskId:"done",type:"study",title:"Done session",date:"2026-12-08",startTime:"15:00",endTime:"17:00",hours:2},{id:"fixed",taskId:"fixed",type:"class",title:"Fixed session",date:"2026-12-09",startTime:"15:00",endTime:"17:00",hours:2,schedulingMode:"fixed"},{id:"executed",taskId:"executed",type:"study",title:"Executed session",date:"2026-12-10",startTime:"15:00",endTime:"17:00",hours:2,executed:true});
  return {ownerName:"QA",semesters:[{id:"s",name:"Stage",courses:[{id:"raw",name:"Course",note:"Course note",categories:[{id:"cat",name:"Practice",note:"Category note",tasks}]}]}],degreePlan:{name:"Degree",blocks:[],modules:[{id:"m",name:"Module",courses:[{id:"A",courseId:"raw",name:"Course",tasks:[],exams:[],planEvents:events,weeklyRules:rules?[1,2,3,4,5].map(weekday=>({id:"rule-"+weekday,categoryId:"cat",weekday,startTime:"09:00",endTime:"11:00",fromWeek:"2026-11-30",untilWeek:"2026-12-21",skipWeeks:[],enabled:false})):[]}]}]},timer:{calendarItems:[],sessions:[{id:"actual",taskId:"a",courseId:"raw",startAt:1,endAt:2,durationMs:1,note:"Actual note"}],active:{taskId:"b",status:"paused",elapsedBeforePause:1000}}};
 }
+const fixture=options=>{const state=rawFixture(options);migrateTaskCompletion(state);return state;};
 const course=s=>s.degreePlan.modules[0].courses[0];
 const source=s=>s.semesters[0].courses[0];
 const request=(extra={})=>({entryId:"plan-event:a:2026-12-01",endTaskId:"c",date:"2026-11-30",startTime:"09:00",...extra});
@@ -65,6 +67,7 @@ const request=(extra={})=>({entryId:"plan-event:a:2026-12-01",endTaskId:"c",date
  const state=fixture({rules:false});source(state).categories[0].tasks=source(state).categories[0].tasks.slice(0,3);
  for(const [i,t] of source(state).categories[0].tasks.entries())t.weekOf=["2026-11-30","2026-12-07","2026-12-14"][i];
  course(state).planEvents=[{id:"weekly",type:"study",title:"Repeated",date:"2026-12-01",startTime:"09:00",endTime:"11:00",hours:2,taskWeekLinks:{"2026-11-30":"a","2026-12-07":"b","2026-12-14":"c"},repeat:{frequency:"weekly",weekdays:[2],until:"2026-12-15",exceptDates:[]},completedDates:["2026-12-08"]}];
+ delete state.taskCompletionVersion;migrateTaskCompletion(state);
  const input=request({entryId:"plan-event:weekly:2026-12-01"}),p=previewScheduleShift(state,"A",input,now);
  assert.equal(p.retained,1);const next=applyScheduleShift(state,"A",input,p.token,{now}).state;
  const entries=studyScheduleEntries(next,"2026-11-30","2026-12-20").filter(e=>e.kind==="event");

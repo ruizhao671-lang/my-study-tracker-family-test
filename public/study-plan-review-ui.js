@@ -8,7 +8,7 @@ export function changeTable(changes,taskNames={}){
   if(!changes.length)return `<p class="plan-diff-empty">${w("内容未变化","No content changes")}</p>`;
   const label=key=>({schedulingMode:w("安排方式","Scheduling"),title:w("名称","Title"),group:w("分类","Category"),detail:w("说明","Details"),hours:w("预计小时","Estimated hours"),
     date:w("日期","Date"),weekOf:w("完成周","Completion week"),deadline:w("期限","Deadline"),windowStart:w("范围开始","Window starts"),windowEnd:w("范围结束","Window ends"),teachingWeek:w("课程周次","Course week"),
-    startTime:w("开始","Starts"),endTime:w("结束","Ends"),type:w("安排类型","Event type"),period:w("时段备注","Period"),taskId:w("关联任务","Linked task"),taskSeriesKey:w("按周关联任务","Weekly task association"),range:w("计划日期范围","Plan date range"),repeat:w("重复规则","Recurrence"),done:w("完成状态","Completion"),executed:w("执行状态","Execution")})[key]||key;
+    startTime:w("开始","Starts"),endTime:w("结束","Ends"),type:w("安排类型","Event type"),period:w("时段备注","Period"),taskId:w("关联任务","Linked task"),taskSeriesKey:w("按周关联任务","Weekly task association"),range:w("计划日期范围","Plan date range"),repeat:w("重复规则","Recurrence"),done:w("完成状态","Completion"),executed:w("完成状态","Completion")})[key]||key;
 
   const value=(v,key)=>{
     if(key==="schedulingMode"&&!v)return w("跟随日程类型","Follow session type");

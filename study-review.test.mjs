@@ -15,8 +15,8 @@ degreePlan:{modules:[{courses:[course]}],blocks:[]},timer:{calendarItems:[],sess
 {id:"future",courseId:"a",semesterId:"s",startAt:stamp("2026-11-30T14:00:00"),endAt:stamp("2026-11-30T15:00:00"),durationMs:3600000}
 ]}};
 const before=JSON.stringify(state);let m=studyReviewSnapshot(state,{stageId:"s",period:"week",date:"2026-11-30"},now);
-assert.equal(m.sessions.length,2);assert.equal(m.plannedMs,14400000);assert.equal(m.executed,1);assert.equal(m.executedMs,7200000);
-assert.deepEqual(m.tasks.map(t=>t.taskId).sort(),["due","task"]);assert.equal(m.completed,1,"Current done state is separate from execution and time");
+assert.equal(m.sessions.length,2);assert.equal(m.plannedMs,14400000);assert.equal(m.executed,0);assert.equal(m.executedMs,0);
+assert.deepEqual(m.tasks.map(t=>t.taskId).sort(),["due","task"]);assert.equal(m.completed,1,"Task completion is canonical and independent of actual time");
 assert.equal(m.recordedMs,7200000);assert.equal(m.actualByTask.get("task"),7200000);assert.equal(tasks[0].done,false,"Time exceeding the estimate is never completion");
 assert.equal(m.unscheduled,1);assert.equal(m.missed,1,"Future sessions are not missed");
 assert.equal(studyReviewSnapshot(state,{period:"week",date:"2026-11-30"},now).recordedMs,10800000);

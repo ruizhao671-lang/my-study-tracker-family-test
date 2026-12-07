@@ -11,6 +11,24 @@ export function findStudyTask(state,id){
   for(const course of state.degreePlan?.modules.flatMap(m=>m.courses)||[])if(!course.courseId){const task=course.tasks?.find(t=>t.id===id);if(task)return {course,task};}
   return null;
 }
+// Existing execution ticks become canonical task completion once per workspace.
+export function migrateTaskCompletion(state){
+  if(Number(state.taskCompletionVersion||0)>=1)return false;
+  for(const course of scheduleCourses(state)){
+    const linked=state.semesters?.flatMap(s=>s.courses||[]).find(c=>c.id===course.courseId);
+    const tasks=[...(course.tasks||[]),...(linked?.categories||[]).flatMap(c=>c.tasks||[])],byId=new Map(tasks.map(t=>[t.id,t]));
+    for(const task of tasks)if(task.scheduleExecuted===true)task.done=true;
+    for(const event of course.planEvents||[]){
+      const dates=event.repeat?(Array.isArray(event.completedDates)?event.completedDates:[]):event.executed===true?[event.date||event.weekOf||""]:[];
+      for(const date of dates){
+        const week=date&&Number.isFinite(Date.parse(date+"T12:00:00Z"))?weekOf(date):"",mapped=event.taskWeekLinks?.[week];
+        const task=mapped?byId.get(mapped):event.taskSeriesKey?tasks.find(t=>(t.planSeriesKey||t.seriesKey)===event.taskSeriesKey&&t.weekOf===week):byId.get(event.taskId);
+        if(task)task.done=true;
+      }
+    }
+  }
+  state.taskCompletionVersion=1;return true;
+}
 export function setStudyTaskDone(state,id,done,degreeCourseId=""){
   const degreeCourse=state.degreePlan?.modules.flatMap(m=>m.courses).find(c=>c.id===degreeCourseId);
   const independent=degreeCourse&&!degreeCourse.courseId;

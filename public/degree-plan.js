@@ -5,7 +5,7 @@ import {renderStudyReview,updateStudyReviewTimer} from "./study-review.js";
 import {scheduleCourses,findScheduleCourse} from "./study-workspace.js";
 import {repairFixedClassLinks} from "./study-class-links.js";
 import {removeCourseStudyTask} from "./study-plan-core.js";
-import {studyTaskIndex,reconcileLinkedTasks,findStudyTask,setStudyTaskDone} from "./study-task-sync.js";
+import {studyTaskIndex,reconcileLinkedTasks,findStudyTask,setStudyTaskDone,migrateTaskCompletion} from "./study-task-sync.js";
 import {applyWeeklyRule,refreshWeeklyRules} from "./study-batch-core.js";
 import {captureCoursePlan,recordCoursePlanChange,saveCoursePlanUpdate,coursePlanVersions,coursePlanRestorePreview,restoreCoursePlanVersion,preserveLiveHistory} from "./study-plan-history.js";
 import { openPlanEditor } from "./study-plan-editor.js";
@@ -1056,7 +1056,7 @@ window.studyDegree = {
     container.querySelectorAll("details[data-key]").forEach(el=>{el.open=folds.get(el.dataset.key)??el.hasAttribute("data-initial-open");});
     bridge.syncTimerCalendarDate(timerSchedule.getLocation().date);
   },
-  findStudyTask,setStudyTaskDone,removeCourseStudyTask,findScheduleCourse,progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName,
+  findStudyTask,setStudyTaskDone,migrateTaskCompletion,removeCourseStudyTask,findScheduleCourse,progressTaskScheduleIndex,taskSchedulePresentation,progressTaskName,
   ensureTaskLinks(state){const before=JSON.stringify(state);reconcileLinkedTasks(state);return before!==JSON.stringify(state);},
   repairClassLinks(state){
     const before=new Map((scheduleCourses(state)).filter(c=>c.planEvents?.some(e=>e.type==="class"||e.type==="workshop")).map(c=>[c.id,captureCoursePlan(state,c.id)]));
@@ -1068,6 +1068,7 @@ window.studyDegree = {
   reconcileStudyWorkspace(state){
     sharedTaskSnapshot=reconcileLinkedTasks(state,sharedTaskSnapshot);
     window.studyDegree.repairClassLinks(state);
+    migrateTaskCompletion(state);
     const before=new Map((scheduleCourses(state)).filter(c=>c.weeklyRules?.some(r=>r.enabled)).map(c=>[c.id,captureCoursePlan(state,c.id)]));
     if(refreshWeeklyRules(state))for(const [id,snapshot]of before)recordCoursePlanChange(state,id,snapshot,"按每周规则新增安排");
   },
